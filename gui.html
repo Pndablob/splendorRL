@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Splendor agent</title>
+<style>
+:root{
+  --table:#cfd8d6; --panel:#eef2f0; --card:#fbfcfa; --ink:#1d2927; --soft:#52625e; --line:#aebbb7;
+  --go:#0f6b57; --go-ink:#fff; --turn:#0f6b57; --bad:#9c2f22;
+  --c0:#f7f7f2; --c1:#2f66b8; --c2:#2c8a57; --c3:#c13f36; --c4:#33302f; --c5:#e0ab2e;
+  --i0:#1d2927; --i1:#fff; --i2:#fff; --i3:#fff; --i4:#fff; --i5:#1d2927;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--table);color:var(--ink);font:15px/1.4 "Avenir Next","Segoe UI",system-ui,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--card);border-radius:7px;padding:7px 14px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.go{background:var(--go);border-color:var(--go);color:var(--go-ink);font-weight:600}
+:focus-visible{outline:3px solid #e0912e;outline-offset:2px}
+select,input[type=text],input[type=number]{border:1px solid var(--line);border-radius:7px;background:var(--card);padding:6px 8px;max-width:100%}
+header{display:flex;align-items:center;gap:20px;padding:10px 20px;background:var(--ink);color:#eef2f0}
+header .home{color:#b9c8c4;font-size:14px;white-space:nowrap}header .home:hover{color:#fff}
+header h1{font-size:17px;margin:0;font-weight:600}
+nav{display:flex;gap:4px}
+nav button{background:none;border:0;color:#b9c8c4;border-radius:7px}
+nav button[aria-selected=true]{background:#3a4a46;color:#fff}
+.mode{border:0;margin:0;padding:0;display:flex;align-items:center;gap:4px;font-size:14px;color:#b9c8c4}
+.mode legend{float:left;padding:0 5px 0 0}.mode i{font-style:normal;padding-left:3px}
+.mode label{display:block;position:relative}.mode input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.mode span{display:block;padding:5px 13px;border-radius:7px;border:1px solid #52625e;color:#eef2f0;font-size:15px;font-weight:600}
+.mode input:checked+span{background:#eef2f0;color:var(--ink);border-color:#eef2f0}
+.mode input:focus-visible+span{outline:3px solid #e0912e;outline-offset:2px}
+header .run{margin-left:auto;font-size:13px;color:#b9c8c4}
+main{padding:14px 20px;max-width:1360px;margin:auto}
+
+.pair{display:grid;grid-template-columns:1fr 110px;gap:6px}
+.adv{margin-left:auto}
+.game.withbar{grid-template-columns:34px minmax(0,1fr) 84px 340px}
+.evalbar{position:relative;align-self:stretch;max-height:458px;min-height:200px;border-radius:7px;overflow:hidden;background:#b3591a;color:#fff;font-size:11px;letter-spacing:-.02em;font-weight:700;font-variant-numeric:tabular-nums;text-align:center}
+.evalbar i{position:absolute;left:0;bottom:0;width:100%;height:var(--p);background:#0f6b57;transition:height .35s ease-out,width .35s ease-out}
+.evalbar::after{content:"";position:absolute;left:0;right:0;top:50%;border-top:2px solid rgba(255,255,255,.55)}
+.evalbar span{position:absolute;left:0;right:0;z-index:1}.evalbar .t{top:6px}.evalbar .b{bottom:6px}
+@media(prefers-reduced-motion:reduce){.evalbar i{transition:none}}
+.hints{scroll-margin-bottom:76px;list-style:none;margin:10px 0 8px;padding:6px 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.hints li{display:grid;grid-template-columns:52px 1fr auto;gap:10px;align-items:center;padding:5px 0}.hints li+li{border-top:1px solid var(--line)}
+.hints b{font-size:17px;font-variant-numeric:tabular-nums}.hints button{padding:3px 10px;font-size:13px}
+.pan{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:12px}
+.pan h2{font-size:16px;margin:0 0 4px}.pan p{margin:0 0 8px;font-size:14px}
+.pan .scroll{max-height:320px;overflow:auto}
+.pan table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+.pan th{text-align:left;font-weight:600;color:var(--soft);font-size:13px;position:sticky;top:0;background:var(--panel)}
+.pan th,.pan td{padding:5px 10px 5px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.pan .v{white-space:nowrap;font-weight:600}.v.g0,.v.g1{color:var(--go)}.v.g2{color:#8a4f00}.v.g3{color:var(--bad)}.pan .v.g4{color:var(--soft);font-weight:400}
+.turnno{margin-left:auto;align-self:center;font-size:15px;color:var(--soft);white-space:nowrap}.turnno b{font-size:24px;color:var(--ink);font-variant-numeric:tabular-nums;margin-left:3px}
+.pan .headrow{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.pan .headrow h2{margin:0}
+.pan .seg{display:flex;gap:4px}.pan .seg button{padding:4px 11px;font-size:14px}
+.pan ul{margin:0 0 14px;padding-left:20px;display:grid;gap:5px;max-width:80ch}
+.pan h3{font-size:14px;margin:0 0 5px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-bottom:14px}
+.charts figure{margin:0;background:var(--card);border-radius:8px;padding:9px 11px}.charts figcaption{font-size:14px;font-weight:600}
+.charts svg{width:100%;height:auto;display:block}.charts text{font-size:11px;fill:var(--soft)}.charts text.who1{fill:var(--ink);font-weight:600}
+.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(430px,1fr));gap:18px 28px;align-items:start}
+.groups td:not(:first-child),.groups th:not(:first-child){text-align:right;width:84px}.groups td:nth-child(2){font-weight:600}.groups td:nth-child(4){color:var(--soft)}
+.setup{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;margin-bottom:12px}
+label{display:grid;gap:3px;font-size:13px;color:var(--soft)}
+label>*{color:var(--ink);font-size:15px}
+.seat{display:flex;gap:6px;align-items:end}
+
+.game{display:grid;grid-template-columns:minmax(0,1fr) 84px 340px;gap:20px;align-items:start}
+.nobles{display:flex;gap:10px;margin-bottom:10px;align-items:stretch}
+.noble{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 9px;display:flex;gap:9px;align-items:center;min-height:44px}
+.noble b{font-size:19px}
+.noble.gone{opacity:.5;color:var(--soft);font-size:13px}
+.row{display:grid;grid-template-columns:62px repeat(4,minmax(0,1fr));gap:10px;margin-bottom:10px}
+.deck{border-radius:9px;border:1px solid #1d2927;background:#435551;color:#fff;padding:6px 4px;text-align:center;display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0}
+.deck:hover:not(:disabled){background:#2e3e3a}
+.deck:disabled{opacity:1}
+.deck.zero{opacity:.4}
+.deck b{font-size:17px;letter-spacing:.12em}
+.deck span{font-size:12px}
+.card{position:relative;text-align:left;padding:0;border-radius:9px;border:1px solid var(--line);background:var(--card);min-height:128px;display:flex;flex-direction:column;overflow:hidden;width:100%}
+.card:disabled{opacity:1}
+.card .top{display:flex;justify-content:space-between;align-items:center;padding:5px 9px;height:42px;background:var(--bg);color:var(--fg);border-bottom:1px solid rgba(0,0,0,.18)}
+.card .top b{font-size:24px;line-height:1}
+.card .cost{display:flex;flex-wrap:wrap;gap:4px;padding:8px;margin-top:auto;align-content:end}
+.card.can{box-shadow:0 0 0 3px var(--go)}
+.card.can::after{content:"Can buy";position:absolute;right:8px;top:48px;font-size:12px;font-weight:600;color:var(--go)}
+.card.new{animation:pop .5s ease-out}
+.card.empty{border-style:dashed;background:none}
+@keyframes pop{from{transform:translateY(-8px);opacity:.2}}
+@media (prefers-reduced-motion:reduce){.card.new{animation:none}}
+.pip{display:inline-flex;align-items:center;gap:2px;height:25px;min-width:25px;justify-content:center;padding:0 6px;border-radius:13px;background:var(--bg);color:var(--fg);border:1px solid rgba(0,0,0,.35);font-weight:600;font-size:14px;font-variant-numeric:tabular-nums}
+.pip svg{width:11px;height:11px}
+.k0{--bg:var(--c0);--fg:var(--i0)}.k1{--bg:var(--c1);--fg:var(--i1)}.k2{--bg:var(--c2);--fg:var(--i2)}
+.k3{--bg:var(--c3);--fg:var(--i3)}.k4{--bg:var(--c4);--fg:var(--i4)}.k5{--bg:var(--c5);--fg:var(--i5)}
+svg.gem{fill:currentColor;display:block}
+.top svg.gem{width:23px;height:23px}
+
+.bank{display:grid;gap:9px;justify-items:center}
+.bank h2,.who h2{font-size:14px;margin:0}
+.token{position:relative;width:62px;height:62px;border-radius:50%;padding:0;background:var(--bg);color:var(--fg);border:1px solid rgba(0,0,0,.45);box-shadow:inset 0 0 0 5px rgba(255,255,255,.28),0 2px 0 rgba(0,0,0,.3);display:grid;place-items:center;font-weight:700;font-size:19px}
+.token.k0{box-shadow:inset 0 0 0 5px rgba(0,0,0,.1),0 2px 0 rgba(0,0,0,.3)}
+.token svg{width:15px;height:15px;margin-bottom:-4px}
+.token span{display:grid;justify-items:center;line-height:1.1}
+.token:disabled{opacity:1}
+.token.zero,dialog .token:disabled{opacity:.4}
+.token .sel{position:absolute;right:-7px;top:-5px;background:var(--ink);color:#fff;border-radius:12px;font-size:13px;padding:1px 7px}
+.side{display:grid;gap:10px}
+.who{background:var(--panel);border-radius:10px;padding:10px 12px;border:2px solid transparent}
+.who.turn{border-color:var(--turn)}
+.who .head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.who .pts{font-size:26px;font-weight:700;line-height:1;white-space:nowrap}
+.who .pts small{font-size:13px;font-weight:400;color:var(--soft)}
+.pip+.pip{margin-left:3px}.cost .pip+.pip{margin-left:0}
+table.res{table-layout:fixed;border-collapse:separate;border-spacing:3px;width:100%;margin:5px -3px 0;font-variant-numeric:tabular-nums}
+table.res th{font-size:12px;font-weight:400;color:var(--soft);text-align:left;width:86px;white-space:nowrap}
+table.res th b{color:var(--ink);font-size:14px}table.res th b.over{color:var(--bad)}
+table.res td{text-align:center;background:var(--bg);color:var(--fg);border:1px solid rgba(0,0,0,.3);border-radius:6px;font-weight:600;height:25px}
+table.res td.zero{opacity:.32}
+.held{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:7px}
+.held .card{min-height:86px}
+.held .card .top{height:29px;padding:3px 7px}.held .card .top b{font-size:17px}.held .top svg.gem{width:15px;height:15px}
+.held .card .cost{padding:5px;gap:3px}
+.held .pip{height:20px;min-width:20px;padding:0 4px;font-size:12px}.held .pip svg{width:8px;height:8px}
+.held .card.can::after{content:none}
+.back{background:#435551;color:#fff;align-items:center;justify-content:center;font-size:12px;text-align:center}
+.log{background:var(--panel);border-radius:10px;padding:9px 12px;height:148px;overflow:auto;font-size:13px}
+.log p{margin:0 0 4px}
+.bar{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-top:2px;min-height:56px}
+#acts{display:flex;gap:10px}
+.bar p{margin:0;flex:1 1 220px}
+.bar.end p{font-size:18px;font-weight:600}
+.blank{background:var(--panel);border-radius:10px;padding:40px 24px;text-align:center;color:var(--soft)}
+
+dialog{border:0;border-radius:12px;padding:20px;background:var(--panel);color:var(--ink);max-width:460px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+dialog::backdrop{background:rgba(20,30,28,.5)}
+dialog h2{margin:0 0 6px;font-size:18px}
+dialog p{margin:0 0 12px}
+.picks{display:flex;gap:14px;flex-wrap:wrap;margin:14px 0 18px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+
+.train{display:grid;grid-template-columns:320px minmax(0,1fr);gap:22px;align-items:start}
+.form,.prog{background:var(--panel);border-radius:10px;padding:16px;display:grid;gap:13px}
+.form h2,.prog h2{margin:0;font-size:16px}
+.form select,.form input{width:100%}
+.form small{color:var(--soft);font-size:13px}
+.stats{display:flex;gap:30px;flex-wrap:wrap}
+.stats div{display:grid}.stats b{font-size:23px;font-variant-numeric:tabular-nums}.stats span{font-size:13px;color:var(--soft)}
+.track{height:7px;border-radius:4px;background:var(--line);overflow:hidden}.track i{display:block;height:100%;background:var(--go);width:0}
+#chart{width:100%;height:auto;display:block;background:var(--card);border-radius:8px}
+#chart text{font-size:12px;fill:var(--soft)}
+pre{margin:0;background:var(--card);border-radius:8px;padding:10px;font-size:12px;max-height:190px;overflow:auto;white-space:pre-wrap}
+.err{color:var(--bad);font-weight:600;margin:0}
+.solve{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:20px;align-items:start}
+.drop{display:flex;gap:14px;align-items:center;border:2px dashed #8fa19c;border-radius:10px;padding:10px 14px;margin-bottom:12px;min-height:92px}
+.drop.over{background:var(--panel);border-color:var(--go)}
+.drop p{margin:0 0 8px}.drop img{height:110px;border-radius:6px}
+#solve .card.check{box-shadow:0 0 0 3px #d98a1f}
+#solve .card.check::after{content:"Check this";position:absolute;right:8px;top:48px;font-size:12px;font-weight:600;color:#8a4f00}
+#solve .card.pickme{box-shadow:0 0 0 3px var(--go)}
+#solve .card.pickme::after{content:"Best move";position:absolute;right:8px;top:48px;font-size:12px;font-weight:600;color:var(--go)}
+#solve .add{align-items:center;justify-content:center;color:var(--soft);cursor:pointer}
+#solve button.noble{cursor:pointer}
+.tier{display:grid;place-items:center;color:var(--soft);font-weight:700;letter-spacing:.1em}
+.side1{display:grid;gap:10px}#edPlayers{display:grid;gap:10px}
+.best{background:var(--panel);border-radius:10px;padding:12px 14px}
+.best .head{display:flex;justify-content:space-between;align-items:end;gap:10px}.best h2{font-size:16px;margin:0}
+.best ol{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+.best li{display:grid;grid-template-columns:52px 1fr auto;gap:8px;align-items:center;font-size:14px;border-top:1px solid var(--line);padding-top:6px}
+.best li b{font-size:17px;font-variant-numeric:tabular-nums}
+.best li:first-child{font-size:16px;font-weight:600}
+.best li button{padding:4px 9px;font-size:13px;font-weight:400}
+footer{max-width:1360px;margin:auto;padding:4px 20px 20px;font-size:13px;color:var(--soft)}
+.fine{font-size:13px;color:var(--soft);margin:8px 0 0}
+#edPlayers td{padding:0}
+#edPlayers td input{width:100%;height:27px;border:0;background:none;color:inherit;text-align:center;font-weight:600;padding:0;border-radius:5px;appearance:textfield;-moz-appearance:textfield}
+#edPlayers td input::-webkit-inner-spin-button{appearance:none}
+#edPlayers .pts input{width:58px;font-size:18px;font-weight:700;text-align:center;padding:3px}
+dialog.wide{max-width:min(940px,94vw)}
+.all{display:grid;gap:6px;margin:10px 0 14px;max-height:62vh;overflow:auto;padding:3px}
+.all div{display:grid;grid-template-columns:repeat(8,minmax(88px,1fr));gap:6px}
+.all .card{min-height:76px}.all .card .top{height:26px;padding:2px 7px}.all .card .top b{font-size:16px}.all svg.gem{width:14px;height:14px}
+.all .cost{padding:4px;gap:2px}.all .pip{height:20px;min-width:20px;padding:0 4px;font-size:12px}.all .pip svg{width:8px;height:8px}
+.all .card:disabled{opacity:.3}
+@media(max-width:1060px){.game.withbar{grid-template-columns:26px minmax(0,1fr) 76px}.solve{grid-template-columns:1fr}.game{grid-template-columns:minmax(0,1fr) 76px}.side{grid-column:1/-1;grid-template-columns:1fr 1fr}.log{grid-column:1/-1}}
+@media(max-width:720px){main{padding:10px}.train,.side{grid-template-columns:1fr}.game{grid-template-columns:1fr}.bank{grid-auto-flow:column;grid-row:1}.bank h2{display:none}.token{width:48px;height:48px;font-size:16px}.row{grid-template-columns:40px repeat(4,minmax(0,1fr));gap:5px}.card .cost{padding:4px;gap:2px}.pip{padding:0 4px;min-width:20px;height:21px;font-size:12px}.card.can::after{content:none}.game.withbar{grid-template-columns:minmax(0,1fr)}.game.withbar .bank{grid-row:2}
+.evalbar{grid-row:1;min-height:0;height:24px;line-height:24px;padding:0 8px}.evalbar i{height:100%;width:var(--p)}.evalbar::after{top:0;bottom:0;left:50%;right:auto;border-top:0;border-left:2px solid rgba(255,255,255,.55)}
+.evalbar .t{top:0;left:auto;right:8px}.evalbar .b{bottom:0;left:8px;right:auto}.groups{grid-template-columns:minmax(0,1fr)}.pan{overflow-x:auto}.groups td:not(:first-child),.groups th:not(:first-child){width:62px}
+.bank{gap:5px;justify-content:space-between}.token{width:46px!important;height:46px!important}
+header{flex-wrap:wrap;gap:8px 14px;padding:10px}header .run{display:none}.nobles{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Splendor agent</h1>
+  <nav role="tablist">
+    <button role="tab" id="tabPlay" aria-selected="true">Play</button>
+    <button role="tab" id="tabSolve" aria-selected="false">Solver</button>
+    <button role="tab" id="tabTrain" aria-selected="false">Train</button>
+  </nav>
+  <fieldset class="mode"><legend>Game to</legend>
+    <label><input type="radio" name="mode" value="15" checked><span>15</span></label><label><input type="radio" name="mode" value="21"><span>21</span></label><i>points</i></fieldset>
+  <span class="run" id="runNote"></span>
+</header>
+
+<main id="play">
+  <form class="setup" id="setup">
+    <div class="seat"><label>First player<select id="k0"></select></label><label>Weights<select id="w0"></select></label></div>
+    <div class="seat"><label>Second player<select id="k1"></select></label><label>Weights<select id="w1"></select></label></div>
+    <button class="go">New game</button>
+    <label class="adv">Hints and ratings by<select id="wH"></select></label>
+    <button type="button" id="stb" aria-expanded="false" aria-controls="stats">Stats</button>
+    <button type="button" id="dbg" aria-expanded="false" aria-controls="debug">Debug</button>
+  </form>
+  <div id="table"><p class="blank" id="blank">Starting the engine…</p></div>
+  <section id="stats" class="pan" hidden></section>
+  <section id="debug" class="pan" hidden></section>
+</main>
+
+<main id="solve" hidden>
+  <div class="solve">
+    <section>
+      <div class="drop" id="drop">
+        <img id="shot" alt="Your screenshot" hidden>
+        <div><p id="readMsg" aria-live="polite">Paste a screenshot of the board (Ctrl+V), drop it here, or choose a file.</p>
+        <button type="button" id="pickFile">Choose screenshot</button> <button type="button" id="wipe">Clear everything</button></div>
+        <input type="file" id="file" accept="image/*" hidden>
+      </div>
+      <div id="edBoard"></div>
+    </section>
+    <section class="side1">
+      <div class="best"><div class="head"><h2 id="sHead">Best moves for you</h2><label>Weights<select id="wS"></select></label></div>
+        <p class="err" id="sErr" role="alert" hidden></p><ol id="best"></ol><p class="fine" id="sNote"></p></div>
+      <div id="edPlayers"></div>
+      <button type="button" id="playOn">Play on from here against the agent</button>
+    </section>
+  </div>
+</main>
+
+<main id="train" hidden>
+  <div class="train">
+    <form class="form" id="trainForm">
+      <h2>New training run</h2>
+      <small id="tMode"></small>
+      <label>Train on<select id="tDev"><option value="gpu">GPU</option><option value="cpu">CPU</option></select></label>
+      <small id="gpuNote">Looking for a GPU…</small>
+      <label>Start from<select id="tFrom"></select></label>
+      <label>Save as<input type="text" id="tOut" value="mine15" required></label>
+      <label>Network size<select id="tSize"><option value="1">Standard</option><option value="2">2× wider</option><option value="3">3× wider</option></select></label>
+      <label>Train for<span class="pair"><input type="number" id="tMin" value="30" min="0.1" step="any" required><select id="tUnit" aria-label="Unit"><option value="minutes">minutes</option><option value="games">games</option></select></span></label>
+      <label>Practice against<select id="tOpp"></select></label>
+      <label>Measure against<select id="tBench"></select></label>
+      <label>Learning rate<input type="number" id="tLr" value="0.001" min="0.000001" max="0.1" step="any" required></label>
+      <label>Games per batch<input type="number" id="tGames" min="2" step="1" placeholder="Default"></label>
+      <button class="go" id="tStart">Start training</button>
+      <button type="button" id="tStop" hidden>Save and stop</button>
+      <p class="err" id="tErr" role="alert" hidden></p>
+    </form>
+    <section class="prog">
+      <h2 id="tTitle">No training run yet</h2>
+      <div class="track"><i id="tBar"></i></div>
+      <div class="stats">
+        <div><b id="sWin">–</b><span id="sAgainst">score vs rule-based bot</span></div>
+        <div><b id="sGames">–</b><span>games played</span></div>
+        <div><b id="sTime">–</b><span>elapsed</span></div>
+      </div>
+      <svg id="chart" viewBox="0 0 800 300" role="img" aria-label="Score against the rule-based bot over time"></svg>
+      <details><summary>Log</summary><pre id="tLog"></pre></details>
+    </section>
+  </div>
+</main>
+
+<dialog id="dlg"></dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const NAMES = ["white","blue","green","red","black","gold"];
+const TAKE=0, RESERVE=1, RESERVE_DECK=2, BUY=3, BUY_RESERVED=4, PASS=5;
+// a different cut for every color, so color is never the only cue
+const CUT = ["M12 1 23 12 12 23 1 12Z","M12 1c6 8 8 11 8 14a8 8 0 0 1-16 0c0-3 2-6 8-14Z","M7 1h10l5 6v10l-5 6H7l-5-6V7Z",
+  "M12 22 1 9l5-7h12l5 7Z","M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z","M12 1l3.2 7.3 7.8.8-5.9 5.2 1.7 7.7L12 18l-6.8 4 1.7-7.7L1 9.1l7.8-.8Z"];
+const gem = c => `<svg class="gem" viewBox="0 0 24 24" aria-hidden="true"><path d="${CUT[c]}"/></svg>`;
+const pip = (c,n) => `<span class="pip k${c}" title="${n} ${NAMES[c]}">${n}${gem(c)}</span>`;
+const pips = v => v.map((n,c)=>n?pip(c,n):"").join("");
+const esc = t => String(t).replace(/[&<>"]/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[x]));
+const cap = t => t[0].toUpperCase()+t.slice(1);
+const pct = x => (x<1&&x>=.995?"&gt;99":x>0&&x<.005?"&lt;1":Math.round(x*100))+"%";
+const sum = v => v.reduce((a,b)=>a+b,0);
+
+let g=null, sel=[0,0,0,0,0,0], note="", busy=false, paused=false, timer=null, prevIds=[], epoch=0;
+const store=(k,v)=>{ try{ localStorage.setItem(k,v); }catch{} }, stored=k=>{ try{ return localStorage.getItem(k); }catch{ return null; } };
+let fast=stored("splendor-fast")==="true", debug=stored("splendor-debug")==="true", hints=null, review=null, shownButtons=null, starting=0;   // starting: a new game is on its way
+
+const site=typeof SITE==="undefined"?null:SITE;   // set by build_site.py
+let worker=null, calls=new Map(), callNo=0;
+function askWorker(path, body){
+  if(!worker){
+    worker=new Worker("worker.js?v="+site.version);
+    const fail=()=>{ for(const c of calls.values()) c.no(Error("The game engine couldn't load. Reload the page; if you opened the file directly, it needs to be on a website.")); calls.clear(); };
+    worker.onerror=fail;
+    worker.onmessage=({data:m})=>{ const c=calls.get(m.id); if(!c) return; calls.delete(m.id); m.error?c.no(Error(m.error)):c.ok(m.out); };
+  }
+  return new Promise((ok,no)=>{ const id=++callNo; calls.set(id,{ok,no}); worker.postMessage({id,path,body}); });
+}
+async function api(path, body={}){
+  if(site) return askWorker(path,body);
+  let r;
+  try{ r = await fetch("/api/"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}); }
+  catch{ throw Error("Lost contact with gui.py. Check that it is still running in the terminal."); }
+  const j = await r.json();
+  if(!r.ok) throw Error(j.error||"Something went wrong. Check the terminal.");
+  return j;
+}
+
+/* ---------- playing ---------- */
+const mine = () => g && !g.over && g.turn===g.human;
+const cardLabel = c => `${NAMES[c.color]} card, ${c.points} points, costs ${c.cost.map((n,i)=>n?n+" "+NAMES[i]:"").filter(Boolean).join(", ")}`;
+
+function cardHTML(c, attrs, can, fresh){
+  if(!c) return `<div class="card empty"></div>`;
+  if(c.hidden) return `<div class="card back">Face down<br>tier ${c.tier+1}</div>`;
+  return `<button class="card ${can?"can":""} ${fresh?"new":""}" ${attrs} ${mine()?"":"disabled"} aria-label="${cardLabel(c)}${can?", you can buy it":""}">
+    <span class="top k${c.color}"><b>${c.points||""}</b>${gem(c.color)}</span><span class="cost">${pips(c.cost)}</span></button>`;
+}
+function takeOK(){
+  const n=sum(sel), top=Math.max(...sel), avail=g.bank.slice(0,5).filter(x=>x>0).length;
+  if(top===2) return n===2 && g.bank[sel.indexOf(2)]>=4;
+  return n>0 && n===Math.min(3,avail);
+}
+function canAdd(c){
+  if(!mine()||c===5) return false;
+  const n=sum(sel);
+  if(sel[c]===0) return g.bank[c]>0 && n<3 && Math.max(...sel)<2;
+  return sel[c]===1 && n===1 && g.bank[c]>=4;
+}
+function draw(){
+  if(!g) return;
+  const buy=new Set(g.moves.filter(m=>m[0]===BUY).map(m=>m[7])), buyR=new Set(g.moves.filter(m=>m[0]===BUY_RESERVED).map(m=>m[7]));
+  const resD=new Set(g.moves.filter(m=>m[0]===RESERVE_DECK).map(m=>m[7]));
+  let h=`<div class="game ${showStats?"withbar":""}">${showStats?barHTML():""}<section aria-label="Board"><div class="nobles">`;
+  h+=g.nobles.map(n=>n?`<div class="noble" title="Noble: worth 3 points once you own these cards"><b>3</b><span>${pips(n)}</span></div>`:`<div class="noble gone">Noble claimed</div>`).join("")+`<div class="turnno">Turn<b>${g.round}</b></div></div>`;
+  for(const t of [2,1,0]){
+    h+=`<div class="row"><button class="deck ${g.decks[t]?"":"zero"}" data-deck="${t}" ${resD.has(t)?"":"disabled"} title="Reserve the top card, face down" aria-label="Tier ${t+1} deck, ${g.decks[t]} cards left. Reserve the top card"><b>${"I".repeat(t+1)}</b><span>${g.decks[t]} left</span></button>`;
+    for(let i=4*t;i<4*t+4;i++){ const c=g.board[i]; h+=cardHTML(c,`data-slot="${i}"`,buy.has(i),c&&prevIds.length&&!prevIds.includes(c.id)); }
+    h+=`</div>`;
+  }
+  h+=`</section><section class="bank" aria-label="Bank"><h2>Bank</h2>`+g.bank.map((n,c)=>`<button class="token k${c} ${n?"":"zero"}" data-tok="${c}" ${canAdd(c)||sel[c]?"":"disabled"} aria-label="${NAMES[c]}: ${n} in the bank${sel[c]?", "+sel[c]+" selected":""}"><span>${n-sel[c]}${gem(c)}</span>${sel[c]?`<i class="sel">+${sel[c]}</i>`:""}</button>`).join("")+`</section><section class="side">`;
+  const order=g.human===null?[0,1]:[1-g.human,g.human];
+  for(const p of order){ const x=g.players[p];
+    h+=`<div class="who ${!g.over&&g.turn===p?"turn":""}"><div class="head"><h2>${esc(x.name)}</h2><span class="pts">${x.points} <small>of ${g.goal} pts</small></span></div>
+    <table class="res"><tr><th scope="row">Cards</th>${x.bonus.map((n,c)=>`<td class="k${c} ${n?"":"zero"}" title="${n} ${NAMES[c]} cards">${n}</td>`).join("")}<th></th></tr>
+    <tr><th scope="row" class="count">Gems <b class="${sum(x.tokens)+(p===g.human?sum(sel):0)>10?"over":""}">${sum(x.tokens)}${p===g.human&&sum(sel)?"+"+sum(sel):""}/10</b></th>${x.tokens.map((n,c)=>`<td class="k${c} ${n?"":"zero"}" title="${n} ${NAMES[c]} tokens">${n}</td>`).join("")}</tr></table>`;
+    h+=`<div class="held">${x.reserved.map((c,i)=>!c?cardHTML(null):p===g.human?cardHTML(c,`data-res="${i}"`,buyR.has(i)):cardHTML(c,"disabled",false)).join("")}</div>`;
+    h+=`</div>`; }
+  h+=`<div class="log" id="log" aria-label="Moves so far">${g.log.slice().reverse().map(l=>`<p><b>${esc(g.players[l.player].name)}</b> ${esc(l.text)}</p>`).join("")||"<p>Moves will appear here.</p>"}</div></section></div>`;
+  if(hints&&hints.ply===g.ply&&mine()) h+=`<ol class="hints" aria-label="Suggested moves">${hints.moves.map(m=>`<li><b>${pct(m.chance)}</b><span>${esc(cap(m.text))}</span><button data-hint="${m.index}" ${busy?"disabled":""}>Play this</button></li>`).join("")}</ol>`;
+  // the controls live outside the redrawn part and change only when they must,
+  // or a click could land on a button that was just replaced
+  if(!$("view")) $("table").innerHTML=`<div id="view"></div><div class="bar" id="bar"><p id="status" aria-live="polite"></p><span id="acts"></span></div>`;
+  $("view").innerHTML=h; $("bar").className=g.over?"bar end":"bar";
+  if($("status").textContent!==status()) $("status").textContent=status();
+  const b=buttons(); if(b!==shownButtons){ shownButtons=b; $("acts").innerHTML=b; }
+  prevIds=g.board.filter(Boolean).map(c=>c.id);
+  loadStats();
+}
+function status(){
+  if(g.over){
+    if(g.result===.5) return `The game is a tie after ${g.round} turns.`;
+    const w=g.result===1?0:1, a=g.players[w], b=g.players[1-w], tie=a.points===b.points?", with fewer cards":"";
+    return `${w===g.human?"You win":a.name+" wins"} on turn ${g.round}, ${a.points} to ${b.points}${tie}.`;
+  }
+  if(note) return note;
+  if(g.human===null) return paused?"Paused.":`${g.players[g.turn].name} (${g.turn?"second":"first"} player) is choosing…`;
+  if(!mine()) return "The agent is choosing…";
+  if(sum(sel)) return takeOK()?"Ready to take these tokens.":"Pick three different colors, or two of one color if the bank has four.";
+  const last=g.last&&g.last.player!==g.human?`${g.players[1-g.human].name} ${g.log.at(-1).text}. `:"";
+  return last+"Your turn: pick tokens, or click a card to buy or reserve it.";
+}
+function buttons(){
+  if(g.over) return showStats?"":`<button class="go" data-act="stats">See stats</button>`;
+  if(g.human===null) return `<button data-act="fast" aria-pressed="${fast}" class="${fast?"on":""}">Speed up</button><button data-act="pause">${paused?"Resume":"Pause"}</button><button data-act="step" ${paused?"":"disabled"}>One move</button>`;
+  if(!mine()) return "";
+  return (sum(sel)?`<button data-act="clear">Clear</button>`:"")
+    +`<button data-act="hint" ${busy?"disabled":""}>Hint</button>`
+    +(g.moves.some(m=>m[0]===PASS)?`<button class="go" data-act="pass">Pass</button>`:`<button class="go" data-act="take" ${takeOK()&&!busy?"":"disabled"}>Take tokens</button>`);
+}
+function next(){
+  clearTimeout(timer);
+  if(!g||g.over||mine()||(g.human===null&&paused)) return;
+  timer=setTimeout(botMove, g.human===null?(fast?120:700):600);
+}
+async function botMove(){
+  const e=epoch;
+  try{ const r=await api("bot",{ply:g.ply}); if(e!==epoch) return; g=r; note=""; }
+  catch(err){ if(e===epoch){ note=err.message; draw(); } return; }
+  draw(); next();
+}
+async function send(m){
+  if(busy) return; busy=true; const e=epoch;
+  try{ const r=await api("move",{index:g.moves.indexOf(m),ply:g.ply}); if(e===epoch){ g=r; note=""; } }
+  catch(err){ note=err.message; }
+  busy=false; sel=[0,0,0,0,0,0]; draw(); next(); loadReview();
+}
+function ask(html, setup){
+  return new Promise(done=>{ const d=$("dlg"); d.innerHTML=html; d.returnValue="";
+    d.onclose=()=>done(d.result); d.result=null; const finish=v=>{ d.result=v; d.close(); };
+    setup(d,finish); if(!d.open) d.showModal(); });
+}
+async function askReturn(have, extra){
+  const back=[0,0,0,0,0,0];
+  return ask("",(d,finish)=>{
+    const render=()=>{ const left=extra-sum(back);
+      d.innerHTML=`<h2>Return ${extra} token${extra>1?"s":""}</h2><p>You can hold ten at most. ${left?`Choose ${left} more to put back.`:"Ready."}</p>
+      <div class="picks">${have.map((n,c)=>n?`<button class="token k${c}" data-c="${c}" ${left&&n>back[c]?"":"disabled"} aria-label="Return one ${NAMES[c]}, you have ${n-back[c]}"><span>${n-back[c]}${gem(c)}</span>${back[c]?`<i class="sel">−${back[c]}</i>`:""}</button>`:"").join("")}</div>
+      <div class="acts"><button data-x="cancel">Cancel</button><button data-x="reset">Start over</button><button class="go" data-x="ok" ${left?"disabled":""}>Return</button></div>`; };
+    render();
+    d.onclick=e=>{ const b=e.target.closest("button"); if(!b) return;
+      if(b.dataset.c){ back[b.dataset.c]++; render(); }
+      else if(b.dataset.x==="reset"){ back.fill(0); render(); }
+      else finish(b.dataset.x==="ok"?back:null); };
+  });
+}
+/* Turn what was clicked into one legal move, asking about returns and nobles if needed. */
+async function resolve(kind, slot, gain){
+  let list=g.moves.filter(m=>m[0]===kind&&m[7]===slot);
+  if(gain){
+    const have=g.players[g.human].tokens.map((n,c)=>n+gain[c]), extra=sum(have)-10;
+    let net=gain;
+    if(extra>0){ const back=await askReturn(have,extra); if(!back) return; net=gain.map((n,c)=>n-back[c]); }
+    list=list.filter(m=>net.every((n,c)=>m[1+c]===n));
+  }
+  let m=list[0];
+  if(list.length>1){
+    const i=await ask(`<h2>Choose a noble</h2><p>More than one noble would visit you. Only one can come this turn.</p><div class="picks">${list.map((x,i)=>`<button data-i="${i}">${pips(g.nobles[x[8]])}</button>`).join("")}</div>`,
+      (d,finish)=>{ d.onclick=e=>{ const b=e.target.closest("[data-i]"); if(b) finish(+b.dataset.i); }; });
+    if(i===null) return; m=list[i];
+  }
+  if(m) send(m); else { note="That move isn't allowed right now."; draw(); }
+}
+async function clickCard(c, slot, reserved){
+  const buy=g.moves.some(m=>m[0]===(reserved?BUY_RESERVED:BUY)&&m[7]===slot), res=!reserved&&g.moves.some(m=>m[0]===RESERVE&&m[7]===slot);
+  const me=g.players[g.human]; let gold=0; const miss=c.cost.map((n,i)=>{ const x=Math.max(0,n-me.bonus[i]-me.tokens[i]); gold+=x; return x; });
+  const short=gold-me.tokens[5], pay=c.cost.map((n,i)=>Math.min(me.tokens[i],Math.max(0,n-me.bonus[i]))).concat(gold);
+  const text=buy?(sum(pay)?`You pay ${pips(pay)}`:"Your cards cover the whole cost."):`You are ${short} token${short===1?"":"s"} short: ${pips(miss)}${me.tokens[5]?` (you hold ${me.tokens[5]} gold)`:""}`;
+  const a=await ask(`<h2>${NAMES[c.color][0].toUpperCase()+NAMES[c.color].slice(1)} card${c.points?`, ${c.points} point${c.points>1?"s":""}`:""}</h2><p>${text}</p>${reserved||res?"":"<p>You already have three reserved cards.</p>"}
+    <div class="acts"><button data-a="">Cancel</button>${res?`<button data-a="res">Reserve${g.bank[5]?" and take 1 gold":""}</button>`:""}<button class="go" data-a="buy" ${buy?"":"disabled"}>Buy</button></div>`,
+    (d,finish)=>{ d.onclick=e=>{ const b=e.target.closest("[data-a]"); if(b) finish(b.dataset.a); }; });
+  if(a==="buy") resolve(reserved?BUY_RESERVED:BUY,slot,null);
+  if(a==="res") resolve(RESERVE,slot,goldGain());
+}
+const goldGain=()=>[0,0,0,0,0,g.bank[5]>0?1:0];
+
+$("table").onclick=async e=>{
+  const b=e.target.closest("button"); if(!b||busy) return; const d=b.dataset;
+  if(d.tok!==undefined){ const c=+d.tok; if(canAdd(c)) sel[c]++; else sel[c]=0; note=""; draw(); document.querySelector(`[data-tok="${c}"]`)?.focus(); }
+  else if(d.slot!==undefined) clickCard(g.board[+d.slot],+d.slot,false);
+  else if(d.res!==undefined) clickCard(g.players[g.human].reserved[+d.res],+d.res,true);
+  else if(d.deck!==undefined){
+    const a=await ask(`<h2>Reserve from the tier ${+d.deck+1} deck</h2><p>You take the top card without seeing it first${g.bank[5]?", plus 1 gold":""}.</p><div class="acts"><button data-a="">Cancel</button><button class="go" data-a="1">Reserve</button></div>`,
+      (x,finish)=>{ x.onclick=e=>{ const q=e.target.closest("[data-a]"); if(q) finish(q.dataset.a); }; });
+    if(a) resolve(RESERVE_DECK,+d.deck,goldGain());
+  }
+  else if(d.act==="stats"){ toggleStats(); $("stats").scrollIntoView({behavior:"smooth",block:"start"}); }
+  else if(d.act==="clear"){ sel.fill(0); draw(); }
+  else if(d.act==="take") resolve(TAKE,0,sel.slice());
+  else if(d.act==="pass"){ const l=g.moves.filter(m=>m[0]===PASS); resolve(PASS,l[0][7],null); }
+  else if(d.act==="pause"){ paused=!paused; draw(); next(); }
+  else if(d.act==="fast"){ fast=!fast; store("splendor-fast",fast); draw(); next(); }
+  else if(d.act==="step") botMove();
+  else if(d.hint!==undefined){ const m=g.moves[+d.hint]; if(m) send(m); }
+  else if(d.act==="hint"){
+    busy=true; note="Thinking…"; draw(); const at=epoch;
+    try{ const h=await api("hint",{weights:hintWeights()}); if(at===epoch){ hints=h; note=""; } }
+    catch(err){ note=err.message; }
+    busy=false; draw(); document.querySelector(".hints")?.scrollIntoView({block:"nearest"});
+  }
+};
+// hints come from the opponent's network, or the newest one when the opponent has none
+const advisor=x=>{ const v=stored("splendor-advisor-"+x); return W.some(w=>w.goal===x&&w.name===v)?v:defaultFor(x); };
+const hintWeights=()=>advisor(g.goal);
+// one choice of adviser per game length, shared by the Play and Solver tabs
+function setAdvisor(name){
+  store("splendor-advisor-"+goal,name); $("wH").value=$("wS").value=name;
+  hints=null; stKey=""; changed(false); if(g){ draw(); loadReview(); }
+}
+let seatW=[null,null];
+/* ---------- who is winning ---------- */
+let barAt=.5;
+const who=()=>g.human===null?["First player","second player"]:["You","opponent"];
+function barHTML(){
+  return `<div class="evalbar" id="bar1" style="--p:${barAt*100}%" role="img" aria-label="${barText()}" title="${barText()}"><span class="t">${barAt<.5?pct(1-barAt):""}</span><i></i><span class="b">${barAt>=.5?pct(barAt):""}</span></div>`;
+}
+const barText=()=>`${who()[0]} ${Math.round(barAt*100)}%, ${who()[1]} ${Math.round(100-barAt*100)}%. Bottom is ${g.human===null?"the first player":"you"}.`;
+function moveBar(x){
+  barAt=x; const b=$("bar1"); if(!b) return;
+  b.title=barText(); b.setAttribute("aria-label",barText());
+  b.style.setProperty("--p",x*100+"%");
+  b.querySelector(".t").innerHTML=x<.5?pct(1-x):""; b.querySelector(".b").innerHTML=x>=.5?pct(x):"";
+}
+
+/* ---------- stats ---------- */
+let showStats=stored("splendor-stats")==="true", st=null, stKey="", stBusy=false;
+function toggleStats(){ showStats=!showStats; store("splendor-stats",showStats); stKey=""; draw(); }
+async function loadStats(){
+  $("stats").hidden=!showStats; $("stb").setAttribute("aria-expanded",showStats); $("stb").className=showStats?"on":"";
+  if(!showStats||!g||stBusy||starting) return;
+  const key=epoch+":"+g.ply+":"+hintWeights(); if(key===stKey) return;
+  stBusy=true;
+  try{ const r=await api("stats",{weights:hintWeights()}); if(key.startsWith(epoch+":")){ st=r; drawStats(); moveBar(r.chance.at(-1)); } }
+  catch(e){ $("stats").innerHTML=`<h2>Stats</h2><p class="err">${esc(e.message)}</p>`; }
+  stBusy=false; stKey=key; if(epoch+":"+g.ply+":"+hintWeights()!==key) loadStats();
+}
+function lines(title, series, names, fmt, top, step=1){
+  const L=34,R=242,T=12,B=122,W=330, n=Math.max(1,(Math.max(...series.map(s=>s.length))-1)*step), hi=top||Math.max(4,...series.flat());
+  const x=i=>L+(R-L)*i*step/n, y=v=>B-(B-T)*v/hi, ink=["#0f6b57","#b3591a"];
+  let h=[0,.5,1].map(q=>`<line x1="${L}" x2="${R}" y1="${y(hi*q)}" y2="${y(hi*q)}" stroke="#d5dedb"/><text x="${L-5}" y="${y(hi*q)+4}" text-anchor="end">${fmt(hi*q)}</text>`).join("");
+  h+=`<text x="${L}" y="${B+15}" text-anchor="middle">0</text><text x="${R}" y="${B+15}" text-anchor="middle">${Math.ceil(n)}</text><text x="${(L+R)/2}" y="${B+15}" text-anchor="middle">turn</text>`;
+  const ends=series.map(s=>s.length?y(s.at(-1)):0);
+  if(series.length>1&&Math.abs(ends[0]-ends[1])<13){ const up=ends[0]<=ends[1]?0:1, mid=(ends[0]+ends[1])/2; ends[up]=mid-6.5; ends[1-up]=mid+6.5; }
+  series.forEach((s,k)=>{ if(!s.length) return;
+    h+=`<polyline fill="none" stroke="${ink[k]}" stroke-width="2.2" stroke-linejoin="round" points="${s.map((v,i)=>x(i)+","+y(v)).join(" ")}"/>`;
+    h+=s.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="5" fill="transparent"><title>${step<1?"After "+(i*step)+" turns":"Turn "+i}, ${esc(names[k])}: ${fmt(v)}</title></circle>`).join("");
+    h+=`<circle cx="${x(s.length-1)}" cy="${y(s.at(-1))}" r="3.2" fill="${ink[k]}"/><text class="who1" x="${x(s.length-1)+7}" y="${ends[k]+4}">${esc(names[k])} ${fmt(s.at(-1))}</text>`; });
+  return `<figure><figcaption>${title}</figcaption><svg viewBox="0 0 ${W} 142" role="img" aria-label="${title} by turn">${h}</svg></figure>`;
+}
+function drawStats(){
+  if(!st||!showStats) return;
+  const now=st.now, short=st.human?["You","Opponent"]:["First","Second"];
+  const val=(k,v,d)=>v===null||v===undefined?"–":st.percent.includes(k)?Math.round(v*100)+"%":v.toFixed(d>1?d:v%1?1:0);
+  let h=`<h2>Stats</h2>`;
+  const tips=st.tips;
+  if(tips.length) h+=`<h3>Where you differ most from the agent's usual play</h3><ul>${tips.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`;
+  else if(st.human&&st.over) h+=`<p>Nothing stands out: your numbers are close to the agent's usual play.</p>`;
+  h+=`<div class="charts">${lines("Points",st.points,short,v=>+v.toFixed(1),Math.max(g.goal,...st.points.flat()))}${lines("Cards owned",st.cards,short,v=>+v.toFixed(1),0)}${st.chance.length?lines(st.human?"Your win chance":"First player's win chance",[st.chance],[short[0]],v=>Math.round(v*100)+"%",1,.5):""}</div>`;
+  if(now[0]||now[1]) h+=`<div class="groups">${st.rows.map(([name,rows])=>`<table><thead><tr><th>${name}</th><th>${short[0]}</th><th>${short[1]}</th><th>Agent avg.</th></tr></thead><tbody>${rows.map(([k,label,d])=>`<tr><td>${label}</td><td>${val(k,now[0]&&now[0][k],d)}</td><td>${val(k,now[1]&&now[1][k],d)}</td><td>${st.usual?(v=>st.percent.includes(k)?Math.round(v*100)+"%":v.toFixed(Math.max(d,1)))(st.usual.mean[k]):"–"}</td></tr>`).join("")}</tbody></table>`).join("")}</div>`;
+  if(st.usual) h+=`<p class="fine">"Agent avg." is its average over ${st.usual.games.toLocaleString()} complete games to ${g.goal} against itself${!st.over?", so compare totals once this game is over":""}.</p>`;
+  $("stats").innerHTML=h;
+}
+$("stb").onclick=toggleStats;
+
+/* how good were your moves? */
+function verdict(m){ const d=100*(m.bestChance-m.chance);
+  return m.same?["Best",0]:m.bestChance<.03?["Lost already",4]:d<1?["Best",0]:d<3?["Good",1]:d<8?["Slip",2]:["Mistake",3]; }
+function drawDebug(){
+  $("debug").hidden=!debug; $("dbg").setAttribute("aria-expanded",debug); $("dbg").className=debug?"on":"";
+  if(!debug||!g) return;
+  if(g.human===null){ $("debug").innerHTML="<h2>Your moves</h2><p>You aren't playing in this game, so there is nothing to rate.</p>"; return; }
+  const l=review||[];
+  if(!l.length){ $("debug").innerHTML="<h2>Your moves</h2><p>Each move you make will be compared with the agent's best move here.</p>"; return; }
+  const loss=l.map(m=>m.same?0:100*Math.max(0,m.bestChance-m.chance)), live=l.map((m,i)=>i).filter(i=>l[i].bestChance>=.03), n=live.filter(i=>verdict(l[i])[1]===0).length;
+  $("debug").innerHTML=`<h2>Your moves</h2><p>${live.length?`${n} of ${live.length} moves matched the agent's best or came within 1 percentage point. On average you gave up ${(sum(live.map(i=>loss[i]))/live.length).toFixed(1)} points of win chance per move.`:""}${live.length<l.length?` Not counted: ${l.length-live.length} made when even the best move had under a 3% chance.`:""}</p>
+    <div class="scroll"><table><thead><tr><th>Turn</th><th>Rating</th><th>Given up</th><th>You played</th><th>Win chance</th><th>Agent's best</th><th>Win chance</th></tr></thead><tbody>${l.map((m,i)=>{ const [t,c]=verdict(m); return `<tr><td>${m.turn}</td><td class="v g${c}">${t}</td><td>${loss[i].toFixed(1)}</td><td>${esc(cap(m.text))}</td><td>${pct(m.chance)}</td><td>${m.same?"Same move":esc(cap(m.best))}</td><td>${m.same?"":pct(m.bestChance)}</td></tr>`; }).reverse().join("")}</tbody></table></div>`;
+}
+async function loadReview(){
+  drawDebug(); if(!debug||!g||g.human===null||starting) return; const e=epoch;
+  try{ const r=await api("review",{weights:hintWeights()}); if(e===epoch){ review=r.moves; drawDebug(); } }
+  catch(err){ if(e===epoch&&debug) $("debug").innerHTML=`<h2>Your moves</h2><p class="err">${esc(err.message)}</p>`; }
+}
+$("dbg").onclick=()=>{ debug=!debug; store("splendor-debug",debug); loadReview(); };
+async function newGame(position=null){
+  clearTimeout(timer); epoch++; const e=epoch;
+  const seats=[0,1].map(i=>({kind:$("k"+i).value,weights:$("w"+i).value}));
+  starting++;
+  try{ const r=await api("new",{seats,position,goal}).finally(()=>starting--); if(e!==epoch) return;
+    g=r; seatW=seats.map(s=>["search","agent"].includes(s.kind)?s.weights:null); sel=[0,0,0,0,0,0]; note=""; busy=false; paused=false; prevIds=[]; barAt=.5; hints=null; review=null; draw(); next(); loadReview(); return true; }
+  catch(err){ newGame.error=err.message; if(position){ next(); return false; } if(g){ note=err.message; draw(); next(); } else $("blank").textContent=err.message; }
+}
+$("setup").onsubmit=e=>{ e.preventDefault(); newGame(); };
+function seatUI(){ for(const i of [0,1]) $("w"+i).parentElement.hidden=!["search","agent"].includes($("k"+i).value); }
+for(const i of [0,1]){
+  $("k"+i).innerHTML=`<option value="human">You</option><option value="search">Agent, looks ahead</option><option value="agent">Agent, fast</option><option value="heuristic">Rule-based bot</option><option value="random">Random bot</option>`;
+  $("k"+i).onchange=()=>{ if($("k"+i).value==="human"&&$("k"+(1-i)).value==="human") $("k"+(1-i)).value="search"; seatUI(); };
+}
+$("k1").value="search"; seatUI();
+/* ---------- game mode ---------- */
+let goal=15, W=[];
+try{ if(localStorage.getItem("splendor-goal")==="21") goal=21; }catch{}
+document.querySelector(`[name=mode][value="${goal}"]`).checked=true;
+const defaultFor=x=>{ const l=W.filter(w=>w.goal===x).map(w=>w.name), d=`weights${x}.npz`; return l.includes(d)&&!site?d:l[0]||""; };
+document.querySelector(".mode").onchange=e=>{
+  goal=+e.target.value; try{ localStorage.setItem("splendor-goal",goal); }catch{}
+  fillWeights(); pos.goal=goal; changed(false);
+  if(!g||g.over||!g.log.some(l=>g.human===null||l.player===g.human)) newGame();
+  else { note=g.goal===goal?"":`This game still goes to ${g.goal}. Press New game to play to ${goal}.`; draw(); }
+};
+async function loadWeights(){ W=(await api("weights")).weights; fillWeights(); }
+function fillWeights(){
+  for(const id of ["w0","w1","wS","wH","tFrom"]){ const old=$(id).value, first=id==="tFrom"?`<option value="">Scratch</option>`:"";
+    // training may start from the other game length; playing may not
+    const list=id==="tFrom"?W:W.filter(w=>w.goal===goal);
+    $(id).innerHTML=first+list.map(w=>`<option value="${esc(w.name)}">${esc(w.name.replace(/\.npz$/,""))}${w.goal===goal?"":` (games to ${w.goal})`}</option>`).join("");
+    if(old&&list.some(w=>w.name===old)) $(id).value=old; else if(id!=="tFrom") $(id).value=defaultFor(goal); }
+  $("wH").value=$("wS").value=advisor(goal);
+  const own=W.filter(w=>w.goal===goal).map(w=>w.name), keepSel=(id,html)=>{ const old=$(id).value; $(id).innerHTML=html; if([...$(id).options].some(o=>o.value===old)) $(id).value=old; };
+  const nm=w=>esc(w.replace(/\.npz$/,""));
+  keepSel("tOpp",`<option value="">Itself only</option><option value="past">Itself and earlier versions</option>`+own.map(w=>`<option value="${esc(w)}">Itself and ${nm(w)}</option><option value="${esc(w)}|past">Itself, ${nm(w)} and earlier versions</option>`).join(""));
+  keepSel("tBench",`<option value="">Rule-based bot</option>`+own.map(w=>`<option value="${esc(w)}">${nm(w)}</option>`).join(""));
+  if(["mine15","mine21"].includes($("tOut").value)) $("tOut").value="mine"+goal;
+  $("tMode").textContent=`Trains for games to ${goal} points. Change this at the top of the page.`;
+}
+
+/* ---------- training ---------- */
+let tState=null, tTimer=null, devSet=false, count=-1;
+const clock=m=>{ const s=Math.floor(m*60); return s>=3600?`${Math.floor(s/3600)}:${String(Math.floor(s/60)%60).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`:`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`; };
+function chart(pts, minutes){
+  const X0=52,X1=780,Y0=18,Y1=256, end=Math.max(minutes||1,...pts.map(p=>p[0])), x=m=>X0+(X1-X0)*m/end, y=v=>Y1-(Y1-Y0)*v/100;
+  let h="";
+  for(const v of [0,25,50,75,100]) h+=`<line x1="${X0}" x2="${X1}" y1="${y(v)}" y2="${y(v)}" stroke="#d5dedb"/><text x="${X0-8}" y="${y(v)+4}" text-anchor="end">${v}%</text>`;
+  for(let i=0;i<=4;i++) h+=`<text x="${x(end*i/4)}" y="${Y1+18}" text-anchor="middle">${+(end*i/4).toFixed(1)}</text>`;
+  h+=`<text x="${(X0+X1)/2}" y="${Y1+37}" text-anchor="middle">minutes of training</text>`;
+  if(pts.length){
+    h+=`<polyline fill="none" stroke="#0f6b57" stroke-width="2.5" stroke-linejoin="round" points="${pts.map(p=>x(p[0])+","+y(p[2])).join(" ")}"/>`;
+    h+=pts.map(p=>`<circle cx="${x(p[0])}" cy="${y(p[2])}" r="4" fill="#0f6b57"><title>${p[0]} min, ${p[1].toLocaleString()} games: ${p[2]}% ± ${p[3]}%</title></circle>`).join("");
+  } else h+=`<text x="${(X0+X1)/2}" y="${(Y0+Y1)/2}" text-anchor="middle">Results appear here while training runs</text>`;
+  $("chart").innerHTML=h;
+}
+function drawTrain(t){
+  tState=t; const i=t.info, last=t.points.at(-1);
+  if(t.gpu!==null&&!devSet){ devSet=true; const ok=/^(cuda|mps)/.test(t.gpu);
+    $("tDev").value=ok?"gpu":"cpu"; $("tDev").options[0].disabled=!ok; $("tStart").disabled=t.gpu==="missing";
+    $("gpuNote").textContent=ok?`Found ${t.gpu.replace(/^\w+ /,"")}.`:t.gpu==="missing"?"PyTorch isn't installed, and training needs it. Get it from pytorch.org (the CUDA build, to use your GPU), then restart.":"PyTorch is installed but can't see a GPU. Install the CUDA build from pytorch.org and restart to use it."; }
+  $("tStart").hidden=t.running; $("tStop").hidden=!t.running; $("tStop").disabled=t.stopping; $("tStop").textContent=t.stopping?"Saving…":"Save and stop";
+  if(!i){ chart([],1); return; }
+  const n=i.out.replace(/\.npz$/,"");
+  $("tTitle").textContent=t.stopping?`Saving ${n}…`:t.running?`Training ${n} for games to ${i.goal} on the ${i.device}`:t.failed?`Training ${n} stopped with an error`:`Finished: ${n} is ready to play`;
+  $("tBar").style.width=(t.running?Math.min(100,100*(i.unit==="games"?(last?last[1]:0):t.elapsed)/i.amount):t.failed?0:100)+"%";
+  $("sWin").textContent=last?`${last[2]}%`:"–"; $("sGames").textContent=last?last[1].toLocaleString():"–"; $("sTime").textContent=clock(t.elapsed);
+  $("runNote").textContent=t.running?`Training ${n}: ${last?last[2]+"%":"starting"}`:"";
+  $("tLog").textContent=t.log||"Starting…"; if(t.failed) $("tLog").parentElement.open=true;
+  $("sAgainst").textContent=`score vs ${i.against}`;
+  chart(t.points,i.unit==="games"?0.1:i.amount);
+  if(t.points.length!==count){ count=t.points.length; loadWeights().catch(()=>{}); }
+}
+async function pollTrain(){
+  clearTimeout(tTimer);
+  try{ drawTrain(await api("train")); }catch(e){ tErr(e.message); }
+  if(!tState||tState.running||tState.gpu===null) tTimer=setTimeout(pollTrain,1500);
+}
+const tErr=m=>{ $("tErr").textContent=m||""; $("tErr").hidden=!m; };
+$("trainForm").onsubmit=async e=>{
+  e.preventDefault(); tErr("");
+  const o={goal,size:$("tFrom").value?"1":$("tSize").value,gpu:$("tDev").value==="gpu",resume:$("tFrom").value,out:$("tOut").value,amount:$("tMin").value,unit:$("tUnit").value,opponents:$("tOpp").value.split("|"),benchmark:$("tBench").value,lr:$("tLr").value,games:$("tGames").value};
+  try{
+    let r=await api("train/start",o);
+    if(r.exists){
+      const a=await ask(`<h2>Replace ${esc(r.exists.replace(/\.npz$/,""))}?</h2><p>Weights with this name already exist, and this run isn't a continuation of them. Training will overwrite them.</p><div class="acts"><button data-a="">Cancel</button><button class="go" data-a="1">Replace</button></div>`,
+        (d,finish)=>{ d.onclick=e=>{ const b=e.target.closest("[data-a]"); if(b) finish(b.dataset.a); }; });
+      if(!a) return; r=await api("train/start",{...o,overwrite:true});
+    }
+    count=-1; drawTrain(r); pollTrain();
+  }catch(err){ tErr(err.message); }
+};
+$("tStop").onclick=async()=>{ try{ drawTrain(await api("train/stop")); }catch(e){ tErr(e.message); } };
+$("tUnit").onchange=()=>{ const n=$("tUnit").value==="games"; $("tMin").value=n?200000:30; $("tMin").min=n?1:0.1; };
+$("tFrom").onchange=()=>{ $("tSize").parentElement.hidden=!!$("tFrom").value; $("tLr").value=$("tFrom").value?0.0003:0.001; };
+
+/* ---------- solver ---------- */
+let table=null, unsure=new Set(), solveTimer=null, solveNo=0, found=null, bestSlot=null, reading=0;
+const none=()=>({tokens:[0,0,0,0,0,0],bonus:[0,0,0,0,0],points:0,reserved:[null,null,null]});
+const fresh=()=>({board:Array(12).fill(null),nobles:[null,null,null],goal,first:"you",you:none(),opponent:none()});
+let pos=fresh();
+try{ const p=JSON.parse(localStorage.getItem("splendor-position")); if(p&&p.board.length===12&&p.you&&p.opponent) pos=p; }catch{}
+pos.goal=goal;
+const keep=()=>{ try{ localStorage.setItem("splendor-position",JSON.stringify(pos)); }catch{} };
+const face=c=>`<span class="top k${c.color}"><b>${c.points||""}</b>${gem(c.color)}</span><span class="cost">${pips(c.cost)}</span>`;
+const edCard=(id,attrs,cls,empty)=>id===null?`<button class="card empty add" ${attrs}>${empty}</button>`
+  :id>=90?`<button class="card back" ${attrs}>Face down<br>tier ${id-89}</button>`
+  :`<button class="card ${cls}" ${attrs} aria-label="${cardLabel(table.cards[id])}. Change">${face(table.cards[id])}</button>`;
+function drawEditor(){
+  if(!table) return;
+  let h=`<div class="nobles">`+pos.nobles.map((n,i)=>`<button class="noble ${n===null?"gone":""}" data-n="${i}">${n===null?"No noble":`<b>3</b><span>${pips(table.nobles[n])}</span>`}</button>`).join("")+`</div>`;
+  for(const t of [2,1,0]){ h+=`<div class="row"><div class="tier">${"I".repeat(t+1)}</div>`;
+    for(let i=4*t;i<4*t+4;i++) h+=edCard(pos.board[i],`data-b="${i}"`,(unsure.has(i)?"check ":"")+(bestSlot===i?"pickme":""),unsure.has(i)?"Couldn't read<br>this one":"Add card");
+    h+=`</div>`; }
+  $("edBoard").innerHTML=h; $("sHead").textContent=`Best moves, game to ${goal}`;
+}
+function drawPlayers(){
+  if(!table) return;
+  $("edPlayers").innerHTML=[["you","You"],["opponent","Opponent"]].map(([k,name])=>{ const x=pos[k];
+    const cells=(f,what)=>x[f].map((n,c)=>`<td class="k${c}"><input type="number" min="0" max="${f==="tokens"?(c===5?5:4):18}" value="${n}" data-p="${k}" data-f="${f}" data-c="${c}" aria-label="${name}: ${NAMES[c]} ${what}"></td>`).join("");
+    return `<div class="who"><div class="head"><h2>${name}</h2><label style="display:flex;align-items:center;gap:6px;font-size:14px"><input type="radio" name="first" value="${k}" ${pos.first===k?"checked":""}> Went first</label>
+      <label class="pts" style="display:flex;align-items:center;gap:6px;font-size:14px;font-weight:400"><input type="number" min="0" max="40" value="${x.points}" data-p="${k}" data-f="points" aria-label="${name}: points"> pts</label></div>
+      <table class="res"><tr><th scope="row">Cards</th>${cells("bonus","cards")}<th></th></tr><tr><th scope="row" class="count">Gems <b id="n-${k}">${sum(x.tokens)}/10</b></th>${cells("tokens","tokens")}</tr></table>
+      <div class="held">${x.reserved.map((c,i)=>edCard(c,`data-r="${k}" data-i="${i}"`,"","Reserved")).join("")}</div></div>`; }).join("");
+}
+function changed(players=true){ keep(); drawEditor(); if(players) drawPlayers(); clearTimeout(solveTimer); solveNo++; solveTimer=setTimeout(runSolve,250); }
+async function runSolve(){
+  const no=++solveNo, bad=m=>{ $("sErr").textContent=m; $("sErr").hidden=!m; };
+  const put=(r)=>{ found=r; bestSlot=r&&r.moves.length?r.moves[0].slot:null; drawEditor();
+    $("best").innerHTML=r?r.moves.map((m,i)=>`<li><b title="Estimated chance to win">${pct(m.chance)}</b><span>${esc(m.text[0].toUpperCase()+m.text.slice(1))}</span><button type="button" data-did="${i}">I did this</button></li>`).join(""):"";
+    $("sNote").textContent=r?["Percentages are the agent's estimate of your chance to win, assuming it is your turn.",...r.notes].join(" "):""; };
+  if(pos.board.every(c=>c===null)){ bad(""); put(null); $("sNote").textContent="Add a screenshot or fill in the board to see the best moves."; return; }
+  try{ const r=await api("solve",{position:pos,weights:$("wS").value}); if(no!==solveNo) return; bad(""); put(r); }
+  catch(e){ if(no===solveNo){ put(null); bad(e.message); } }
+}
+async function pickCard(tiers, down){
+  const used=new Set([...pos.board,...pos.you.reserved,...pos.opponent.reserved].filter(c=>c!==null&&c<90)); let t=tiers[0];
+  return ask("",(d,finish)=>{ d.classList.add("wide");
+    const render=()=>{ d.innerHTML=`<h2>Choose a card</h2>${tiers.length>1?`<div class="acts" style="justify-content:flex-start">${tiers.map(x=>`<button data-t="${x}" class="${x===t?"go":""}">Tier ${x+1}</button>`).join("")}${down?tiers.map(x=>`<button data-id="${90+x}">Face down, tier ${x+1}</button>`).join(""):""}</div>`:""}
+      <div class="all">${[0,1,2,3,4].map(c=>`<div>${table.cards.filter(x=>x.tier===t&&x.color===c).map(x=>`<button class="card" data-id="${x.id}" ${used.has(x.id)?"disabled":""} aria-label="${cardLabel(x)}">${face(x)}</button>`).join("")}</div>`).join("")}</div>
+      <div class="acts"><button data-id="none">Leave empty</button><button data-id="cancel">Cancel</button></div>`; };
+    render();
+    d.onclick=e=>{ const b=e.target.closest("button"); if(!b) return; if(b.dataset.t){ t=+b.dataset.t; render(); } else finish(b.dataset.id); };
+  }).then(v=>{ $("dlg").classList.remove("wide"); return v===null||v==="cancel"?undefined:v==="none"?null:+v; });
+}
+$("edBoard").onclick=async e=>{ const b=e.target.closest("button"); if(!b) return;
+  if(b.dataset.b){ const i=+b.dataset.b, c=await pickCard([Math.floor(i/4)]); if(c!==undefined){ pos.board[i]=c; unsure.delete(i); changed(); } }
+  else if(b.dataset.n){ const i=+b.dataset.n;
+    const v=await ask(`<h2>Choose a noble</h2><div class="picks">${table.nobles.map((n,j)=>`<button data-v="${j}" ${pos.nobles.includes(j)?"disabled":""}>${pips(n)}</button>`).join("")}</div><div class="acts"><button data-v="none">No noble</button><button data-v="cancel">Cancel</button></div>`,(d,finish)=>{ d.onclick=e=>{ const q=e.target.closest("[data-v]"); if(q) finish(q.dataset.v); }; });
+    if(v!==null&&v!=="cancel"){ pos.nobles[i]=v==="none"?null:+v; changed(); } }
+};
+$("edPlayers").onclick=async e=>{ const b=e.target.closest("[data-r]"); if(!b) return;
+  const c=await pickCard([0,1,2],b.dataset.r==="opponent"); if(c!==undefined){ pos[b.dataset.r].reserved[+b.dataset.i]=c; changed(); } };
+$("edPlayers").oninput=e=>{ const x=e.target, d=x.dataset;
+  if(x.name==="first") pos.first=x.value; else { const v=Math.max(0,Math.floor(+x.value||0)); if(d.f==="points") pos[d.p].points=v; else pos[d.p][d.f][+d.c]=v; if(d.f==="tokens"){ const n=sum(pos[d.p].tokens); $("n-"+d.p).textContent=n+"/10"; $("n-"+d.p).className=n>10?"over":""; } }
+  changed(false); };
+$("edPlayers").addEventListener("focusin",e=>{ if(e.target.type==="number") e.target.select(); });
+$("best").onclick=e=>{ const b=e.target.closest("[data-did]"); if(!b||!found) return; const m=found.moves[+b.dataset.did];
+  pos.board=m.after.board; pos.nobles=m.after.nobles; pos.you=m.after.you; unsure.clear();
+  $("readMsg").textContent=(m.drew!==null?"Add the card you drew to your reserved cards. ":"")+"Your side is updated. Update the opponent after their move, then paste a new screenshot."; changed();
+  clearTimeout(solveTimer); found=null; bestSlot=null; drawEditor(); $("best").innerHTML=""; $("sNote").textContent="Waiting for the opponent's move. New suggestions appear when you change the position."; };
+$("wS").onchange=()=>setAdvisor($("wS").value);
+$("wH").onchange=()=>setAdvisor($("wH").value);
+$("wipe").onclick=()=>{ pos=fresh(); unsure.clear(); reading++; $("shot").hidden=true; $("readMsg").textContent="Paste a screenshot of the board (Ctrl+V), drop it here, or choose a file."; changed(); };
+async function readShot(file){
+  if(!file||!file.type.startsWith("image/")){ $("readMsg").textContent="That isn't an image file."; return; }
+  const no=++reading; $("readMsg").textContent="Reading the screenshot…";
+  const url=await new Promise((ok,no)=>{ const f=new FileReader(); f.onload=()=>ok(f.result); f.onerror=no; f.readAsDataURL(file); });
+  $("shot").src=url; $("shot").hidden=false;
+  try{ const r=await api("read",{image:url.slice(url.indexOf(",")+1)}); if(no!==reading) return;
+    const got=r.board.filter(c=>c!==null).length;
+    if(got){ pos.board=r.board; pos.nobles=r.nobles; unsure=new Set(r.unsure);
+      // a reserved card can't also be on the board: trust the new screenshot
+      for(const k of ["you","opponent"]) pos[k].reserved=pos[k].reserved.map(c=>c!==null&&c<90&&r.board.includes(c)?null:c); }
+    $("readMsg").textContent=[got?`Read ${got} cards and ${r.nobles.filter(n=>n!==null).length} nobles.${r.unsure.length?" Check the marked ones.":""} Now set both players' tokens, cards and points.`:"",...r.notes].join(" ").trim();
+    changed(); }
+  catch(e){ if(no===reading) $("readMsg").textContent=e.message; }
+}
+$("pickFile").onclick=()=>$("file").click();
+$("file").onchange=()=>{ if($("file").files[0]) readShot($("file").files[0]); $("file").value=""; };
+document.addEventListener("paste",e=>{ if($("solve").hidden) return; const f=[...e.clipboardData.files].find(f=>f.type.startsWith("image/")); if(f){ e.preventDefault(); readShot(f); } });
+$("drop").ondragover=e=>{ e.preventDefault(); $("drop").classList.add("over"); };
+$("drop").ondragleave=()=>$("drop").classList.remove("over");
+$("drop").ondrop=e=>{ e.preventDefault(); $("drop").classList.remove("over"); readShot(e.dataTransfer.files[0]); };
+$("playOn").onclick=async()=>{ const you=pos.first==="you"?0:1;
+  $("k"+you).value="human"; $("k"+(1-you)).value="search"; $("w"+(1-you)).value=$("wS").value; seatUI();
+  if(await newGame(pos)){ tab("play"); } else { $("sErr").textContent=newGame.error; $("sErr").hidden=false; } };
+
+function tab(t){ for(const [id,b] of [["play","tabPlay"],["solve","tabSolve"],["train","tabTrain"]]){ $(id).hidden=t!==id; $(b).setAttribute("aria-selected",t===id); } }
+$("tabPlay").onclick=()=>tab("play"); $("tabTrain").onclick=()=>tab("train"); $("tabSolve").onclick=()=>tab("solve");
+(async()=>{ try{ if(site){ $("tabTrain").hidden=true; } await loadWeights(); if(!site) pollTrain(); table=await api("cards"); changed(); await newGame(); }catch(e){ $("blank").textContent=e.message; } })();
+</script>
+</body>
+</html>
