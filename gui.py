@@ -173,7 +173,9 @@ class Game:
             self.s, self.decks = new_game(goal)
         else:                                    # one random layout of the unseen cards
             self.s, self.decks, pool_n, _ = build_state(position)
-            fill_from_pool(self.s, self.decks, pool_n, int(self.s[TURN]))
+            viewer = self.human if self.human is not None else int(self.s[TURN])
+            fill_from_pool(self.s, self.decks, pool_n, viewer)
+            deal(self.s, self.decks)             # cards still to be turned up
         self.fresh = position is None
         ply = int(self.s[PLY])
         self.first_ply = ply - ply % 2           # turns are counted from here
@@ -314,11 +316,14 @@ class Game:
 # ------------------------------------------------------------------- solving
 def build_state(pos):
     """Turn the solver form into (state, unseen cards, how many per tier, notes).
-    The bank follows from the players' tokens, and deck sizes are estimated."""
+    The bank follows from the players' tokens. A game entered from its first move
+    also gives exact deck sizes; otherwise they are estimated.
+    On the board, 90 + tier means a card that has not been turned up yet."""
     s = np.zeros(STATE_LEN, np.int16)
     s[GOAL] = check_goal(pos.get("goal", 15))
     notes = []
     me = 0 if pos.get("first") == "you" else 1
+    turn = 1 - me if pos.get("turn") == "opponent" else me
 
     def numbers(v, n, top, what):
         v = [int(x or 0) for x in v]
@@ -347,7 +352,7 @@ def build_state(pos):
         if x != NO_CARD and TIER[x] != i // 4:
             raise Problem("A card is in the wrong row.")
         s[BOARD + i] = x
-    if all(x is None for x in pos["board"]):
+    if all(x is None or x >= N_CARDS for x in pos["board"]):
         raise Problem("Add the cards on the board first.")
     nobles = [NO_NOBLE if x is None else int(x) for x in pos["nobles"]]
     real = [n for n in nobles if n != NO_NOBLE]
@@ -384,17 +389,28 @@ def build_state(pos):
     # everything not in view could be in a deck, face-down, or already bought
     pool, pool_n = np.zeros((3, 40), np.int16), np.zeros(3, np.int64)
     bought = int(s[PLAYER + P_N] + s[PLAYER + P_LEN + P_N])
+    gone = {int(x) for x in pos.get("gone") or [] if 0 <= x < N_CARDS} - set(seen)
+    tracked = pos.get("ply") is not None and len(gone) == bought
     for t in range(3):
-        unseen = [i for i in range(TIER_START[t], TIER_START[t + 1]) if i not in seen]
+        unseen = [i for i in range(TIER_START[t], TIER_START[t + 1]) if i not in seen and i not in gone]
         pool[t, :len(unseen)], pool_n[t] = unseen, len(unseen)
         if hidden[t] > len(unseen):
             raise Problem("Too many face-down cards.")
-        if (s[BOARD + 4 * t:BOARD + 4 * t + 4] == NO_CARD).any():
+        row = s[BOARD + 4 * t:BOARD + 4 * t + 4]
+        waiting = int((row == N_CARDS + t).sum())
+        if waiting > len(unseen) - hidden[t]:
+            row[row == N_CARDS + t] = NO_CARD
+            waiting = 0
+        if waiting and turn == me:
+            notes.append(f"Add the new tier {t + 1} card for better advice.")
+        if tracked:
+            s[DECK + t] = len(unseen) - hidden[t]
+        elif (row == NO_CARD).any():
             notes.append(f"Tier {t + 1} has an empty space, so its deck is treated as used up.")
         else:                                    # average deck use seen in self-play
             drawn = (6.2, 5.2, 4.1)[t] + (0.6, 0.26, 0.15)[t] * bought
             size = TIER_START[t + 1] - TIER_START[t]
-            s[DECK + t] = min(max(0, round(size - drawn)), len(unseen) - hidden[t])
+            s[DECK + t] = min(max(waiting, round(size - drawn)), len(unseen) - hidden[t])
     k = 0                                        # any stand-in of the right tier will do
     b = PLAYER + (1 - me) * P_LEN
     for i in range(3):
@@ -405,8 +421,10 @@ def build_state(pos):
     held = sum(int(s[PLAYER + p * P_LEN:PLAYER + p * P_LEN + 6].sum()) for p in (0, 1))
     kept = sum(int(s[PLAYER + p * P_LEN + P_RES + i] != NO_CARD) for p in (0, 1) for i in range(3))
     ply = int(1.85 * bought + 0.35 * held + 1.85 * kept)     # rough stage of the game
-    s[PLY] = min(ply - ply % 2 + me, MAX_PLY - 20 + me)
-    s[TURN] = me
+    if tracked and int(pos["ply"]) % 2 == turn:
+        ply = max(0, int(pos["ply"]))
+    s[PLY] = min(ply - ply % 2 + turn, MAX_PLY - 20 + turn)
+    s[TURN] = turn
     if is_over(s):
         raise Problem(f"This game is already over: someone has {s[GOAL]} points and the "
                       "round is complete.")
@@ -414,26 +432,17 @@ def build_state(pos):
 
 
 def solve(pos, weights, count=6):
+    """Your best moves, or just your chances while the opponent is to move."""
     s, pool, pool_n, notes = build_state(pos)
-    moves, chance = SearchBot(load_net(weights, int(s[GOAL])), top=12, samples=40).analyze(s, pool, pool_n)
-    me = int(s[TURN])
-    out = []
-    for m, p, text in zip(moves, chance, describe(s, moves[:count])):
-        a = s.copy()
-        apply_move(a, m)
-        b = PLAYER + me * P_LEN
-        res = a[b + P_RES:b + P_RES + 3].tolist()
-        out.append({
-            "text": text, "chance": float(p),
-            "slot": int(m[M_SLOT]) if m[0] in (BUY, RESERVE) else None,
-            "drew": int(m[M_SLOT]) if m[0] == RESERVE_DECK else None,
-            "after": {"board": [int(c) if c < N_CARDS else None for c in a[BOARD:BOARD + 12]],
-                      "nobles": [None if n == NO_NOBLE else int(n) for n in a[NOB:NOB + 3]],
-                      "you": {"tokens": a[b:b + 6].tolist(),
-                              "bonus": a[b + P_BON:b + P_BON + 5].tolist(),
-                              "points": int(a[b + P_PTS]),
-                              "reserved": [c if c < N_CARDS else None for c in res]}}})
-    return {"moves": out, "bank": s[BANK:BANK + 6].tolist(), "notes": notes}
+    bot = SearchBot(load_net(weights, int(s[GOAL])), top=12, samples=40)
+    if pos.get("turn") == "opponent":
+        me = 1 - int(s[TURN])
+        return {"moves": [], "chance": bot.outlook(s, pool, pool_n, me), "notes": notes}
+    moves, chance = bot.analyze(s, pool, pool_n)
+    out = [{"text": text, "chance": float(p), "move": m.tolist(),
+            "slot": int(m[M_SLOT]) if m[0] in (BUY, RESERVE) else None}
+           for m, p, text in zip(moves, chance, describe(s, moves[:count]))]
+    return {"moves": out, "chance": float(chance[0]), "notes": notes}
 
 
 def read_image(data):

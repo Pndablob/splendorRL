@@ -1,6 +1,6 @@
 # Splendor agent
 
-An agent that learned two-player Splendor by playing against itself. You can play against it, ask for hints, see which of your moves were mistakes, or give it a screenshot of a board and get the best moves.
+An agent that learned two-player Splendor by playing against itself. You can play against it, ask for hints in the solver, and analyze your moves against the agent.
 
 **[Try it in your browser](https://pndablob.github.io/games/splendor)**
 

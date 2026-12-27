@@ -167,6 +167,9 @@ pre{margin:0;background:var(--card);border-radius:8px;padding:10px;font-size:12p
 #solve .add{align-items:center;justify-content:center;color:var(--soft);cursor:pointer}
 #solve button.noble{cursor:pointer}
 .tier{display:grid;place-items:center;color:var(--soft);font-weight:700;letter-spacing:.1em}
+.edgrid{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:16px;align-items:start}
+#edActs{display:flex;flex-wrap:wrap;gap:10px}#edBar{margin:2px 0 12px}
+.chance{font-size:34px;font-weight:700;line-height:1.1;margin:10px 0 0;font-variant-numeric:tabular-nums}.chance small{font-size:15px;font-weight:400;color:var(--soft)}
 .side1{display:grid;gap:10px}#edPlayers{display:grid;gap:10px}
 .best{background:var(--panel);border-radius:10px;padding:12px 14px}
 .best .head{display:flex;justify-content:space-between;align-items:end;gap:10px}.best h2{font-size:16px;margin:0}
@@ -188,7 +191,7 @@ dialog.wide{max-width:min(940px,94vw)}
 .all .cost{padding:4px;gap:2px}.all .pip{height:20px;min-width:20px;padding:0 4px;font-size:12px}.all .pip svg{width:8px;height:8px}
 .all .card:disabled{opacity:.3}
 @media(max-width:1060px){.game.withbar{grid-template-columns:26px minmax(0,1fr) 76px}.solve{grid-template-columns:1fr}.game{grid-template-columns:minmax(0,1fr) 76px}.side{grid-column:1/-1;grid-template-columns:1fr 1fr}.log{grid-column:1/-1}}
-@media(max-width:720px){main{padding:10px}.train,.side{grid-template-columns:1fr}.game{grid-template-columns:1fr}.bank{grid-auto-flow:column;grid-row:1}.bank h2{display:none}.token{width:48px;height:48px;font-size:16px}.row{grid-template-columns:40px repeat(4,minmax(0,1fr));gap:5px}.card .cost{padding:4px;gap:2px}.pip{padding:0 4px;min-width:20px;height:21px;font-size:12px}.card.can::after{content:none}.game.withbar{grid-template-columns:minmax(0,1fr)}.game.withbar .bank{grid-row:2}
+@media(max-width:720px){main{padding:10px}.train,.side{grid-template-columns:1fr}.game{grid-template-columns:1fr}.bank{grid-auto-flow:column;grid-row:1}.bank h2{display:none}.token{width:48px;height:48px;font-size:16px}.row{grid-template-columns:40px repeat(4,minmax(0,1fr));gap:5px}.card .cost{padding:4px;gap:2px}.pip{padding:0 4px;min-width:20px;height:21px;font-size:12px}.card.can::after{content:none}.edgrid{grid-template-columns:minmax(0,1fr)}.edgrid .deck span{display:none}.game.withbar{grid-template-columns:minmax(0,1fr)}.game.withbar .bank{grid-row:2}
 .evalbar{grid-row:1;min-height:0;height:24px;line-height:24px;padding:0 8px}.evalbar i{height:100%;width:var(--p)}.evalbar::after{top:0;bottom:0;left:50%;right:auto;border-top:0;border-left:2px solid rgba(255,255,255,.55)}
 .evalbar .t{top:0;left:auto;right:8px}.evalbar .b{bottom:0;left:8px;right:auto}.groups{grid-template-columns:minmax(0,1fr)}.pan{overflow-x:auto}.groups td:not(:first-child),.groups th:not(:first-child){width:62px}
 .bank{gap:5px;justify-content:space-between}.token{width:46px!important;height:46px!important}
@@ -227,11 +230,13 @@ header{flex-wrap:wrap;gap:8px 14px;padding:10px}header .run{display:none}.nobles
     <section>
       <div class="drop" id="drop">
         <img id="shot" alt="Your screenshot" hidden>
-        <div><p id="readMsg" aria-live="polite">Paste a screenshot of the board (Ctrl+V), drop it here, or choose a file.</p>
+        <div><p id="readMsg" aria-live="polite">Paste a screenshot of the board (Ctrl+V), drop it here, or choose a file. Then enter each player's moves below.</p>
         <button type="button" id="pickFile">Choose screenshot</button> <button type="button" id="wipe">Clear everything</button></div>
         <input type="file" id="file" accept="image/*" hidden>
       </div>
       <div id="edBoard"></div>
+      <div class="bar" id="edBar"><p id="edStatus" aria-live="polite"></p><span id="edActs"></span></div>
+      <div class="log" id="edLog" aria-label="Moves entered so far" hidden></div>
     </section>
     <section class="side1">
       <div class="best"><div class="head"><h2 id="sHead">Best moves for you</h2><label>Weights<select id="wS"></select></label></div>
@@ -327,17 +332,19 @@ function cardHTML(c, attrs, can, fresh){
   return `<button class="card ${can?"can":""} ${fresh?"new":""}" ${attrs} ${mine()?"":"disabled"} aria-label="${cardLabel(c)}${can?", you can buy it":""}">
     <span class="top k${c.color}"><b>${c.points||""}</b>${gem(c.color)}</span><span class="cost">${pips(c.cost)}</span></button>`;
 }
-function takeOK(){
-  const n=sum(sel), top=Math.max(...sel), avail=g.bank.slice(0,5).filter(x=>x>0).length;
-  if(top===2) return n===2 && g.bank[sel.indexOf(2)]>=4;
+/* taking gems: three different, or two alike if the bank has four (shared with the solver) */
+function mayTake(sel,bank){
+  const n=sum(sel), avail=bank.slice(0,5).filter(x=>x>0).length;
+  if(Math.max(...sel)===2) return n===2 && bank[sel.indexOf(2)]>=4;
   return n>0 && n===Math.min(3,avail);
 }
-function canAdd(c){
-  if(!mine()||c===5) return false;
+function mayAdd(sel,bank,c){
   const n=sum(sel);
-  if(sel[c]===0) return g.bank[c]>0 && n<3 && Math.max(...sel)<2;
-  return sel[c]===1 && n===1 && g.bank[c]>=4;
+  if(c===5) return false;
+  if(sel[c]===0) return bank[c]>0 && n<3 && Math.max(...sel)<2;
+  return sel[c]===1 && n===1 && bank[c]>=4;
 }
+const takeOK=()=>mayTake(sel,g.bank), canAdd=c=>mine()&&mayAdd(sel,g.bank,c);
 function draw(){
   if(!g) return;
   const buy=new Set(g.moves.filter(m=>m[0]===BUY).map(m=>m[7])), buyR=new Set(g.moves.filter(m=>m[0]===BUY_RESERVED).map(m=>m[7]));
@@ -415,7 +422,7 @@ async function askReturn(have, extra){
   const back=[0,0,0,0,0,0];
   return ask("",(d,finish)=>{
     const render=()=>{ const left=extra-sum(back);
-      d.innerHTML=`<h2>Return ${extra} token${extra>1?"s":""}</h2><p>You can hold ten at most. ${left?`Choose ${left} more to put back.`:"Ready."}</p>
+      d.innerHTML=`<h2>Return ${extra} token${extra>1?"s":""}</h2><p>A player can hold ten at most. ${left?`Choose ${left} more to put back.`:"Ready."}</p>
       <div class="picks">${have.map((n,c)=>n?`<button class="token k${c}" data-c="${c}" ${left&&n>back[c]?"":"disabled"} aria-label="Return one ${NAMES[c]}, you have ${n-back[c]}"><span>${n-back[c]}${gem(c)}</span>${back[c]?`<i class="sel">−${back[c]}</i>`:""}</button>`:"").join("")}</div>
       <div class="acts"><button data-x="cancel">Cancel</button><button data-x="reset">Start over</button><button class="go" data-x="ok" ${left?"disabled":""}>Return</button></div>`; };
     render();
@@ -581,7 +588,7 @@ $("k1").value="search"; seatUI();
 let goal=15, W=[];
 try{ if(localStorage.getItem("splendor-goal")==="21") goal=21; }catch{}
 document.querySelector(`[name=mode][value="${goal}"]`).checked=true;
-const defaultFor=x=>{ const l=W.filter(w=>w.goal===x).map(w=>w.name), d=`weights${x}.npz`; return l.includes(d)&&!site?d:l[0]||""; };
+const defaultFor=x=>{ const l=W.filter(w=>w.goal===x).map(w=>w.name), d=[`wide${x}.npz`,`weights${x}.npz`].find(n=>l.includes(n)); return d&&!site?d:l[0]||""; };
 document.querySelector(".mode").onchange=e=>{
   goal=+e.target.value; try{ localStorage.setItem("splendor-goal",goal); }catch{}
   fillWeights(); pos.goal=goal; changed(false);
@@ -662,71 +669,196 @@ $("tFrom").onchange=()=>{ $("tSize").parentElement.hidden=!!$("tFrom").value; $(
 /* ---------- solver ---------- */
 let table=null, unsure=new Set(), solveTimer=null, solveNo=0, found=null, bestSlot=null, reading=0;
 const none=()=>({tokens:[0,0,0,0,0,0],bonus:[0,0,0,0,0],points:0,reserved:[null,null,null]});
-const fresh=()=>({board:Array(12).fill(null),nobles:[null,null,null],goal,first:"you",you:none(),opponent:none()});
-let pos=fresh();
-try{ const p=JSON.parse(localStorage.getItem("splendor-position")); if(p&&p.board.length===12&&p.you&&p.opponent) pos=p; }catch{}
+/* gone: cards bought so far. ply: moves made, known only for a game entered from its start.
+   On the board, 90 + tier is a card that hasn't been filled in yet. */
+const fresh=()=>({board:Array(12).fill(null),nobles:[null,null,null],goal,first:"you",turn:"you",you:none(),opponent:none(),gone:[],ply:null,log:[]});
+let pos=fresh(), take=[0,0,0,0,0,0], undo=[];
+try{ const p=JSON.parse(localStorage.getItem("splendor-position")); if(p&&p.board.length===12&&p.you&&p.opponent) pos={...pos,...p}; }catch{}
 pos.goal=goal;
 const keep=()=>{ try{ localStorage.setItem("splendor-position",JSON.stringify(pos)); }catch{} };
 const face=c=>`<span class="top k${c.color}"><b>${c.points||""}</b>${gem(c.color)}</span><span class="cost">${pips(c.cost)}</span>`;
 const edCard=(id,attrs,cls,empty)=>id===null?`<button class="card empty add" ${attrs}>${empty}</button>`
   :id>=90?`<button class="card back" ${attrs}>Face down<br>tier ${id-89}</button>`
   :`<button class="card ${cls}" ${attrs} aria-label="${cardLabel(table.cards[id])}. Change">${face(table.cards[id])}</button>`;
+const other=k=>k==="you"?"opponent":"you";
+const edBank=()=>[4,4,4,4,4,5].map((n,c)=>n-pos.you.tokens[c]-pos.opponent.tokens[c]);
+const untouched=()=>["you","opponent"].every(k=>!sum(pos[k].tokens)&&!sum(pos[k].bonus)&&pos[k].reserved.every(c=>c===null));
+const hasBoard=()=>pos.board.some(c=>c!==null&&c<90);
+const remember=()=>{ undo.push(JSON.stringify({pos,unsure:[...unsure]})); if(undo.length>200) undo.shift(); };
+/* the round is finished before anyone wins, so it can only be over on the first player's turn */
+function edResult(){
+  const a=pos.you, b=pos.opponent;
+  if(pos.turn!==pos.first||Math.max(a.points,b.points)<goal) return "";
+  const x=(a.points-b.points)*100-(sum(a.bonus)-sum(b.bonus));
+  return `${x>0?"You win":x<0?"The opponent wins":"It's a tie"}, ${Math.max(a.points,b.points)} to ${Math.min(a.points,b.points)}${x&&a.points===b.points?", with fewer cards":""}.`;
+}
+/* what a card costs player x: gems to pay, what is missing, and how many gems short */
+function price(x,c){
+  let gold=0; const pay=[], miss=[];
+  c.cost.forEach((n,i)=>{ const need=Math.max(0,n-x.bonus[i]), p=Math.min(need,x.tokens[i]); pay.push(p); miss.push(need-p); gold+=need-p; });
+  return {pay:[...pay,gold], miss, short:Math.max(0,gold-x.tokens[5])};
+}
 function drawEditor(){
   if(!table) return;
-  let h=`<div class="nobles">`+pos.nobles.map((n,i)=>`<button class="noble ${n===null?"gone":""}" data-n="${i}">${n===null?"No noble":`<b>3</b><span>${pips(table.nobles[n])}</span>`}</button>`).join("")+`</div>`;
-  for(const t of [2,1,0]){ h+=`<div class="row"><div class="tier">${"I".repeat(t+1)}</div>`;
-    for(let i=4*t;i<4*t+4;i++) h+=edCard(pos.board[i],`data-b="${i}"`,(unsure.has(i)?"check ":"")+(bestSlot===i?"pickme":""),unsure.has(i)?"Couldn't read<br>this one":"Add card");
+  const x=pos[pos.turn], bank=edBank(), end=edResult(), live=hasBoard()&&!end, room=x.reserved.includes(null);
+  let h=`<div class="edgrid"><div><div class="nobles">`+pos.nobles.map((n,i)=>`<button class="noble ${n===null?"gone":""}" data-n="${i}">${n===null?"No noble":`<b>3</b><span>${pips(table.nobles[n])}</span>`}</button>`).join("")+`</div>`;
+  for(const t of [2,1,0]){ h+=`<div class="row"><button class="deck" data-d="${t}" ${live&&room?"":"disabled"} aria-label="Reserve the top tier ${t+1} card, face down"><b>${"I".repeat(t+1)}</b><span>Reserve top card</span></button>`;
+    for(let i=4*t;i<4*t+4;i++){ const c=pos.board[i], can=live&&c!==null&&c<90&&!price(x,table.cards[c]).short;
+      h+=c!==null&&c>=90?`<button class="card empty add" data-b="${i}">New card<br>Click to add it</button>`
+        :edCard(c,`data-b="${i}"`,unsure.has(i)?"check":bestSlot===i?"pickme":can?"can":"",unsure.has(i)?"Couldn't read<br>this one":"Add card"); }
     h+=`</div>`; }
-  $("edBoard").innerHTML=h; $("sHead").textContent=`Best moves, game to ${goal}`;
+  h+=`</div><section class="bank" aria-label="Bank"><h2>Bank</h2>`+bank.map((n,c)=>`<button class="token k${c} ${n>0?"":"zero"}" data-t="${c}" ${live&&(mayAdd(take,bank,c)||take[c])?"":"disabled"} aria-label="${NAMES[c]}: ${n} in the bank${take[c]?", "+take[c]+" selected":""}"><span>${n-take[c]}${gem(c)}</span>${take[c]?`<i class="sel">+${take[c]}</i>`:""}</button>`).join("")+`</section></div>`;
+  $("edBoard").innerHTML=h;
+  $("sHead").textContent=end?"Game over":pos.turn==="you"?`Your best moves, game to ${goal}`:"Opponent's turn";
+  const picked=sum(take)>0, ok=live&&mayTake(take,bank), mine=pos.turn==="you";
+  $("edBar").className=end?"bar end":"bar";
+  $("edStatus").textContent=end||(!hasBoard()?"Fill in the board first, from a screenshot or by clicking the spaces."
+    :picked?(ok?"Ready to take these gems.":"Pick three different colors, or two of one color if the bank has four.")
+    :mine?"Your turn. Click gems to take them, or a card to buy or reserve it.":"Opponent's turn. Enter what they did in the same way: click gems, or a card.");
+  $("edActs").innerHTML=(picked?`<button type="button" data-a="clear">Clear</button>`:"")+`<button type="button" data-a="undo" ${undo.length?"":"disabled"}>Undo</button>`
+    +(end?"":`<button type="button" data-a="skip">${mine?"Skip to opponent":"Skip to you"}</button><button type="button" class="go" data-a="take" ${ok?"":"disabled"}>Take gems</button>`);
+  $("edLog").hidden=!pos.log.length;
+  $("edLog").innerHTML=pos.log.slice().reverse().map(([k,t])=>`<p><b>${k==="you"?"You":"Opponent"}</b> ${esc(t)}</p>`).join("");
 }
 function drawPlayers(){
   if(!table) return;
   $("edPlayers").innerHTML=[["you","You"],["opponent","Opponent"]].map(([k,name])=>{ const x=pos[k];
     const cells=(f,what)=>x[f].map((n,c)=>`<td class="k${c}"><input type="number" min="0" max="${f==="tokens"?(c===5?5:4):18}" value="${n}" data-p="${k}" data-f="${f}" data-c="${c}" aria-label="${name}: ${NAMES[c]} ${what}"></td>`).join("");
-    return `<div class="who"><div class="head"><h2>${name}</h2><label style="display:flex;align-items:center;gap:6px;font-size:14px"><input type="radio" name="first" value="${k}" ${pos.first===k?"checked":""}> Went first</label>
+    return `<div class="who ${pos.turn===k&&!edResult()?"turn":""}"><div class="head"><h2>${name}</h2><label style="display:flex;align-items:center;gap:6px;font-size:14px"><input type="radio" name="first" value="${k}" ${pos.first===k?"checked":""}> Went first</label>
       <label class="pts" style="display:flex;align-items:center;gap:6px;font-size:14px;font-weight:400"><input type="number" min="0" max="40" value="${x.points}" data-p="${k}" data-f="points" aria-label="${name}: points"> pts</label></div>
       <table class="res"><tr><th scope="row">Cards</th>${cells("bonus","cards")}<th></th></tr><tr><th scope="row" class="count">Gems <b id="n-${k}">${sum(x.tokens)}/10</b></th>${cells("tokens","tokens")}</tr></table>
       <div class="held">${x.reserved.map((c,i)=>edCard(c,`data-r="${k}" data-i="${i}"`,"","Reserved")).join("")}</div></div>`; }).join("");
 }
-function changed(players=true){ keep(); drawEditor(); if(players) drawPlayers(); clearTimeout(solveTimer); solveNo++; solveTimer=setTimeout(runSolve,250); }
+function changed(players=true){
+  found=null; bestSlot=null;                       // old suggestions no longer apply
+  if($("best").dataset.turn!==pos.turn+pos.log.length){ $("best").innerHTML=""; $("sNote").textContent=""; }
+  keep(); drawEditor(); if(players) drawPlayers(); clearTimeout(solveTimer); solveNo++; solveTimer=setTimeout(runSolve,250); }
 async function runSolve(){
   const no=++solveNo, bad=m=>{ $("sErr").textContent=m; $("sErr").hidden=!m; };
-  const put=(r)=>{ found=r; bestSlot=r&&r.moves.length?r.moves[0].slot:null; drawEditor();
-    $("best").innerHTML=r?r.moves.map((m,i)=>`<li><b title="Estimated chance to win">${pct(m.chance)}</b><span>${esc(m.text[0].toUpperCase()+m.text.slice(1))}</span><button type="button" data-did="${i}">I did this</button></li>`).join(""):"";
-    $("sNote").textContent=r?["Percentages are the agent's estimate of your chance to win, assuming it is your turn.",...r.notes].join(" "):""; };
-  if(pos.board.every(c=>c===null)){ bad(""); put(null); $("sNote").textContent="Add a screenshot or fill in the board to see the best moves."; return; }
+  const put=(r,text)=>{ found=r; $("best").dataset.turn=pos.turn+pos.log.length; bestSlot=r&&r.moves.length?r.moves[0].slot:null; drawEditor();
+    $("best").innerHTML=!r?"":r.moves.length?r.moves.map((m,i)=>`<li><b title="Estimated chance to win">${pct(m.chance)}</b><span>${esc(cap(m.text))}</span><button type="button" data-did="${i}">I did this</button></li>`).join("")
+      :`<p class="chance">${pct(r.chance)} <small>your chance to win</small></p>`;
+    $("sNote").textContent=text??(r.moves.length?["Percentages are the agent's estimate of your chance to win.",...r.notes]:["Enter the opponent's move on the board to get your next suggestions.",...r.notes]).join(" "); };
+  if(!hasBoard()){ bad(""); put(null,"Add a screenshot or fill in the board to see the best moves."); return; }
+  if(edResult()){ bad(""); put(null,edResult()); return; }
   try{ const r=await api("solve",{position:pos,weights:$("wS").value}); if(no!==solveNo) return; bad(""); put(r); }
-  catch(e){ if(no===solveNo){ put(null); bad(e.message); } }
+  catch(e){ if(no===solveNo){ put(null,""); bad(e.message); } }
 }
-async function pickCard(tiers, down){
-  const used=new Set([...pos.board,...pos.you.reserved,...pos.opponent.reserved].filter(c=>c!==null&&c<90)); let t=tiers[0];
+/* Returns a card id, null for an empty space, or undefined if cancelled. A card just turned
+   up (isNew) can't be one that was already bought. */
+async function pickCard(tiers, {down=false, title="Choose a card", isNew=false, empty="Leave empty", later=""}={}){
+  const used=new Set([...pos.board,...pos.you.reserved,...pos.opponent.reserved,...(isNew?pos.gone:[])].filter(c=>c!==null&&c<90)); let t=tiers[0];
   return ask("",(d,finish)=>{ d.classList.add("wide");
-    const render=()=>{ d.innerHTML=`<h2>Choose a card</h2>${tiers.length>1?`<div class="acts" style="justify-content:flex-start">${tiers.map(x=>`<button data-t="${x}" class="${x===t?"go":""}">Tier ${x+1}</button>`).join("")}${down?tiers.map(x=>`<button data-id="${90+x}">Face down, tier ${x+1}</button>`).join(""):""}</div>`:""}
+    const render=()=>{ d.innerHTML=`<h2>${title}</h2>${tiers.length>1?`<div class="acts" style="justify-content:flex-start">${tiers.map(x=>`<button data-t="${x}" class="${x===t?"go":""}">Tier ${x+1}</button>`).join("")}${down?tiers.map(x=>`<button data-id="${90+x}">Face down, tier ${x+1}</button>`).join(""):""}</div>`:""}
       <div class="all">${[0,1,2,3,4].map(c=>`<div>${table.cards.filter(x=>x.tier===t&&x.color===c).map(x=>`<button class="card" data-id="${x.id}" ${used.has(x.id)?"disabled":""} aria-label="${cardLabel(x)}">${face(x)}</button>`).join("")}</div>`).join("")}</div>
-      <div class="acts"><button data-id="none">Leave empty</button><button data-id="cancel">Cancel</button></div>`; };
+      <div class="acts">${empty?`<button data-id="none">${empty}</button>`:""}<button data-id="cancel">${later||"Cancel"}</button></div>`; };
     render();
     d.onclick=e=>{ const b=e.target.closest("button"); if(!b) return; if(b.dataset.t){ t=+b.dataset.t; render(); } else finish(b.dataset.id); };
   }).then(v=>{ $("dlg").classList.remove("wide"); return v===null||v==="cancel"?undefined:v==="none"?null:+v; });
 }
+const notGone=c=>{ pos.gone=pos.gone.filter(x=>x!==c); };   // it is in view after all
+/* put a card on the board or in a hand by hand, to set up or correct a position */
+async function fixBoard(i){
+  const isNew=pos.board[i]!==null&&pos.board[i]>=90, c=await pickCard([i>>2],{isNew,title:isNew?"Which card was turned up?":"Choose a card",empty:isNew?"The deck is empty":"Leave empty"});
+  if(c===undefined) return;
+  pos.board[i]=c; unsure.delete(i); notGone(c); changed();
+}
+async function fixReserved(k,i){
+  const c=await pickCard([0,1,2],{down:k==="opponent"}); if(c===undefined) return;
+  pos[k].reserved[i]=c; notGone(c); changed();
+}
+const list=v=>v.map((n,c)=>n>0?`${n} ${NAMES[c]}`:"").filter(Boolean).join(", ");
+/* Make a move for whoever's turn it is. m is [kind, change in gems x6, slot, noble], as the
+   engine writes it; card is the one drawn face down or bought from a face-down reserve. */
+async function playMove(m, card=null){
+  const who=pos.turn, x=pos[who], kind=m[0], slot=m[7], gems=m.slice(1,7), t=slot>>2;
+  remember();
+  if(pos.ply===null&&untouched()&&!pos.gone.length&&who===pos.first) pos.ply=0;
+  if(kind===BUY||kind===RESERVE){ card=pos.board[slot]; pos.board[slot]=90+t; unsure.delete(slot); }
+  if(kind===BUY_RESERVED){ card=card??x.reserved[slot]; x.reserved[slot]=null; }
+  x.tokens=x.tokens.map((n,c)=>n+gems[c]);
+  const c=card===null||card>=90?null:table.cards[card], name=c?`a ${NAMES[c.color]} card (tier ${c.tier+1}${c.points?`, ${c.points} pt`:""})`:"", back=list(gems.map(n=>-n));
+  let text;
+  if(kind===BUY||kind===BUY_RESERVED){ x.bonus[c.color]++; x.points+=c.points; pos.gone.push(c.id); text=`bought ${name}${back?` for ${back}`:""}`; }
+  else if(kind===RESERVE||kind===RESERVE_DECK){ x.reserved[x.reserved.indexOf(null)]=card;
+    text=`reserved ${kind===RESERVE?name:`a face-down tier ${slot+1} card`}${gems[5]>0?" and took 1 gold":""}${back?`, returned ${back}`:""}`; }
+  else text=kind===TAKE?`took ${list(gems)||"nothing"}${back?`, returned ${back}`:""}`:"passed";
+  if(m[8]>=0){ pos.nobles[m[8]]=null; x.points+=3; text+=", and a noble visited (+3)"; }
+  pos.log=[...pos.log.slice(-99),[who,text]];
+  if(pos.ply!==null) pos.ply++;
+  pos.turn=other(who); take.fill(0); changed();
+  if(kind!==BUY&&kind!==RESERVE) return;
+  // a space opened up: ask what replaced the card, unless that tier has run out
+  const inHand=[...pos.you.reserved,...pos.opponent.reserved], left=table.cards.filter(q=>q.tier===t&&!pos.gone.includes(q.id)&&!pos.board.includes(q.id)&&!inHand.includes(q.id)).length-pos.opponent.reserved.filter(q=>q===90+t).length;
+  if(left<=0){ pos.board[slot]=null; changed(); return; }
+  if(edResult()) return;
+  const at=undo.length, next=await pickCard([t],{isNew:true,title:"Which card replaced it?",empty:"The deck is empty",later:"Fill in later"});
+  if(next!==undefined&&undo.length===at&&pos.board[slot]===90+t){ pos.board[slot]=next; changed(); }
+}
+/* turn a click into a full move, asking about returned gems, nobles and hidden cards */
+async function act(kind, slot, {gain=null, card=null}={}){
+  const x=pos[pos.turn], buying=kind===BUY||kind===BUY_RESERVED;
+  if(kind===BUY_RESERVED&&x.reserved[slot]>=90){                      // only the opponent has these
+    card=await pickCard([x.reserved[slot]-90],{isNew:true,title:"Which card did they reveal?",empty:""}); if(card===undefined) return;
+    const p=price(x,table.cards[card]); if(p.short){ $("edStatus").textContent=`The opponent is ${p.short} gem${p.short>1?"s":""} short for that card.`; return; }
+  }
+  const bought=buying?table.cards[card??(kind===BUY?pos.board[slot]:x.reserved[slot])]:null;
+  let net=gain||[0,0,0,0,0,0];
+  if(buying) net=price(x,bought).pay.map(n=>n?-n:0);
+  else { const have=x.tokens.map((n,c)=>n+net[c]), extra=sum(have)-10; if(extra>0){ const back=await askReturn(have,extra); if(!back) return; net=net.map((n,c)=>n-back[c]); } }
+  if(kind===RESERVE_DECK){ card=90+slot;
+    if(pos.turn==="you"){ card=await pickCard([slot],{isNew:true,title:"Which card did you draw?",empty:""}); if(card===undefined) return; } }
+  const visits=pos.nobles.map((n,i)=>i).filter(i=>pos.nobles[i]!==null&&table.nobles[pos.nobles[i]].every((n,c)=>x.bonus[c]+(bought&&bought.color===c?1:0)>=n));
+  let noble=visits.length?visits[0]:-1;
+  if(visits.length>1){
+    const v=await ask(`<h2>Choose a noble</h2><p>More than one noble would visit. Only one can come this turn.</p><div class="picks">${visits.map(i=>`<button data-i="${i}">${pips(table.nobles[pos.nobles[i]])}</button>`).join("")}</div>`,
+      (d,finish)=>{ d.onclick=e=>{ const b=e.target.closest("[data-i]"); if(b) finish(+b.dataset.i); }; });
+    if(v===null) return; noble=v;
+  }
+  await playMove([kind,...net,slot,noble],card);
+}
+const edGold=()=>[0,0,0,0,0,edBank()[5]>0?1:0];
+async function askCard(c, slot, reserved){
+  const x=pos[pos.turn], you=pos.turn==="you", p=price(x,c), room=!reserved&&x.reserved.includes(null), who=you?"You":"The opponent";
+  const text=p.short?`${who} ${you?"are":"is"} ${p.short} gem${p.short>1?"s":""} short: ${pips(p.miss)}${x.tokens[5]?` (${you?"you hold":"they hold"} ${x.tokens[5]} gold)`:""}`:sum(p.pay)?`${who} pay${you?"":"s"} ${pips(p.pay)}`:"Owned cards cover the whole cost.";
+  const a=await ask(`<h2>${cap(NAMES[c.color])} card${c.points?`, ${c.points} point${c.points>1?"s":""}`:""}</h2><p>${text}</p>
+    <div class="acts"><button data-a="">Cancel</button><button data-a="fix">Change card</button>${room?`<button data-a="res">Reserve${edBank()[5]>0?" and take 1 gold":""}</button>`:""}<button class="go" data-a="buy" ${p.short?"disabled":""}>Buy</button></div>`,
+    (d,finish)=>{ d.onclick=e=>{ const b=e.target.closest("[data-a]"); if(b) finish(b.dataset.a); }; });
+  if(a==="fix") return reserved?fixReserved(pos.turn,slot):fixBoard(slot);
+  if(a==="buy") return act(reserved?BUY_RESERVED:BUY,slot);
+  if(a==="res") return act(RESERVE,slot,{gain:edGold()});
+}
 $("edBoard").onclick=async e=>{ const b=e.target.closest("button"); if(!b) return;
-  if(b.dataset.b){ const i=+b.dataset.b, c=await pickCard([Math.floor(i/4)]); if(c!==undefined){ pos.board[i]=c; unsure.delete(i); changed(); } }
+  if(b.dataset.t){ const c=+b.dataset.t; if(mayAdd(take,edBank(),c)) take[c]++; else take[c]=0; drawEditor(); document.querySelector(`#edBoard [data-t="${c}"]`)?.focus(); }
+  else if(b.dataset.d){ const t=+b.dataset.d;
+    const a=await ask(`<h2>Reserve from the tier ${t+1} deck</h2><p>${pos.turn==="you"?"You take":"The opponent takes"} the top card face down${edBank()[5]>0?", plus 1 gold":""}.</p><div class="acts"><button data-a="">Cancel</button><button class="go" data-a="1">Reserve</button></div>`,(d,finish)=>{ d.onclick=e=>{ const q=e.target.closest("[data-a]"); if(q) finish(q.dataset.a); }; });
+    if(a) act(RESERVE_DECK,t,{gain:edGold()}); }
+  else if(b.dataset.b){ const i=+b.dataset.b, c=pos.board[i]; if(c===null||c>=90||edResult()) fixBoard(i); else askCard(table.cards[c],i,false); }
   else if(b.dataset.n){ const i=+b.dataset.n;
     const v=await ask(`<h2>Choose a noble</h2><div class="picks">${table.nobles.map((n,j)=>`<button data-v="${j}" ${pos.nobles.includes(j)?"disabled":""}>${pips(n)}</button>`).join("")}</div><div class="acts"><button data-v="none">No noble</button><button data-v="cancel">Cancel</button></div>`,(d,finish)=>{ d.onclick=e=>{ const q=e.target.closest("[data-v]"); if(q) finish(q.dataset.v); }; });
     if(v!==null&&v!=="cancel"){ pos.nobles[i]=v==="none"?null:+v; changed(); } }
 };
 $("edPlayers").onclick=async e=>{ const b=e.target.closest("[data-r]"); if(!b) return;
-  const c=await pickCard([0,1,2],b.dataset.r==="opponent"); if(c!==undefined){ pos[b.dataset.r].reserved[+b.dataset.i]=c; changed(); } };
+  const k=b.dataset.r, i=+b.dataset.i, c=pos[k].reserved[i];
+  if(c===null||k!==pos.turn||!hasBoard()||edResult()) fixReserved(k,i);
+  else if(c<90) askCard(table.cards[c],i,true);
+  else { const a=await ask(`<h2>Face-down tier ${c-89} card</h2><p>Did the opponent buy it, or do you want to correct it?</p><div class="acts"><button data-a="">Cancel</button><button data-a="fix">Change card</button><button class="go" data-a="buy">They bought it</button></div>`,(d,finish)=>{ d.onclick=e=>{ const q=e.target.closest("[data-a]"); if(q) finish(q.dataset.a); }; });
+    if(a==="buy") act(BUY_RESERVED,i); else if(a==="fix") fixReserved(k,i); } };
+$("edActs").onclick=e=>{ const a=e.target.closest("[data-a]")?.dataset.a; if(!a) return;
+  if(a==="clear"){ take.fill(0); drawEditor(); }
+  else if(a==="take") act(TAKE,0,{gain:take.slice()});
+  else if(a==="undo"){ const o=JSON.parse(undo.pop()); pos={...o.pos,goal}; unsure=new Set(o.unsure); take.fill(0); changed(); }
+  else if(a==="skip"){ remember(); if(pos.ply!==null) pos.ply++; pos.turn=other(pos.turn); take.fill(0); changed(); } };
 $("edPlayers").oninput=e=>{ const x=e.target, d=x.dataset;
-  if(x.name==="first") pos.first=x.value; else { const v=Math.max(0,Math.floor(+x.value||0)); if(d.f==="points") pos[d.p].points=v; else pos[d.p][d.f][+d.c]=v; if(d.f==="tokens"){ const n=sum(pos[d.p].tokens); $("n-"+d.p).textContent=n+"/10"; $("n-"+d.p).className=n>10?"over":""; } }
+  if(x.name==="first"){ if(untouched()&&!pos.log.length) pos.turn=x.value; pos.first=x.value; pos.ply=null; drawPlayers(); } else { const v=Math.max(0,Math.floor(+x.value||0)); if(d.f==="points") pos[d.p].points=v; else pos[d.p][d.f][+d.c]=v; if(d.f==="tokens"){ const n=sum(pos[d.p].tokens); $("n-"+d.p).textContent=n+"/10"; $("n-"+d.p).className=n>10?"over":""; } }
   changed(false); };
 $("edPlayers").addEventListener("focusin",e=>{ if(e.target.type==="number") e.target.select(); });
-$("best").onclick=e=>{ const b=e.target.closest("[data-did]"); if(!b||!found) return; const m=found.moves[+b.dataset.did];
-  pos.board=m.after.board; pos.nobles=m.after.nobles; pos.you=m.after.you; unsure.clear();
-  $("readMsg").textContent=(m.drew!==null?"Add the card you drew to your reserved cards. ":"")+"Your side is updated. Update the opponent after their move, then paste a new screenshot."; changed();
-  clearTimeout(solveTimer); found=null; bestSlot=null; drawEditor(); $("best").innerHTML=""; $("sNote").textContent="Waiting for the opponent's move. New suggestions appear when you change the position."; };
+$("best").onclick=async e=>{ const b=e.target.closest("[data-did]"); if(!b||!found) return; const m=found.moves[+b.dataset.did].move; let card=null;
+  if(m[0]===RESERVE_DECK){ card=await pickCard([m[7]],{isNew:true,title:"Which card did you draw?",empty:""}); if(card===undefined) return; }
+  if(pos.turn==="you") playMove(m,card); };
 $("wS").onchange=()=>setAdvisor($("wS").value);
 $("wH").onchange=()=>setAdvisor($("wH").value);
-$("wipe").onclick=()=>{ pos=fresh(); unsure.clear(); reading++; $("shot").hidden=true; $("readMsg").textContent="Paste a screenshot of the board (Ctrl+V), drop it here, or choose a file."; changed(); };
+$("wipe").onclick=()=>{ remember(); pos=fresh(); take.fill(0); unsure.clear(); reading++; $("shot").hidden=true; $("readMsg").textContent="Paste a screenshot of the board (Ctrl+V), drop it here, or choose a file. Then enter each player's moves below."; changed(); };
 async function readShot(file){
   if(!file||!file.type.startsWith("image/")){ $("readMsg").textContent="That isn't an image file."; return; }
   const no=++reading; $("readMsg").textContent="Reading the screenshot…";
@@ -734,10 +866,11 @@ async function readShot(file){
   $("shot").src=url; $("shot").hidden=false;
   try{ const r=await api("read",{image:url.slice(url.indexOf(",")+1)}); if(no!==reading) return;
     const got=r.board.filter(c=>c!==null).length;
-    if(got){ pos.board=r.board; pos.nobles=r.nobles; unsure=new Set(r.unsure);
+    if(got){ remember(); take.fill(0);
+      pos.board=r.board.map((c,i)=>c===null&&r.unsure.includes(i)?90+(i>>2):c); pos.gone=pos.gone.filter(c=>!r.board.includes(c)); pos.nobles=r.nobles; unsure=new Set(r.unsure);
       // a reserved card can't also be on the board: trust the new screenshot
       for(const k of ["you","opponent"]) pos[k].reserved=pos[k].reserved.map(c=>c!==null&&c<90&&r.board.includes(c)?null:c); }
-    $("readMsg").textContent=[got?`Read ${got} cards and ${r.nobles.filter(n=>n!==null).length} nobles.${r.unsure.length?" Check the marked ones.":""} Now set both players' tokens, cards and points.`:"",...r.notes].join(" ").trim();
+    $("readMsg").textContent=[got?`Read ${got} cards and ${r.nobles.filter(n=>n!==null).length} nobles.${r.unsure.length?" Check the marked ones.":""}${untouched()?" If the game has already started, set both players' gems, cards and points.":""}`:"",...r.notes].join(" ").trim();
     changed(); }
   catch(e){ if(no===reading) $("readMsg").textContent=e.message; }
 }

@@ -351,6 +351,12 @@ class SearchBot(ValueBot):
         _, _, _, off, reply = self.score(_sample_children(s[None], deck, viewer, self.samples))
         return 1 - float(np.mean([reply[a:b].max() for a, b in zip(off[:-1], off[1:])]))
 
+    def outlook(self, s, pool, pool_n, viewer):
+        """Win probability of `viewer` when the other player is to move and the decks
+        are unknown (see analyze)."""
+        _, _, _, off, reply = self.score(_sample_pool(s[None], pool, pool_n, viewer, self.samples))
+        return 1 - float(np.mean([reply[a:b].max() for a, b in zip(off[:-1], off[1:])]))
+
     def _rank(self, s, sample, include=None):
         moves, after, _, _, val = self.score(s[None])
         idx = np.argsort(-val)[:self.top]
