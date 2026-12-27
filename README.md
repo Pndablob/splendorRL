@@ -11,7 +11,7 @@ It plays to 15 or 21 points, with a separate network for each.
 ## How it works
 
 - **Network:** a small value network that estimates the chance of winning from a position. Every card goes through the same layer and the results are added up for the board and each player's reserved cards, so card order doesn't matter. The best ones, `wide15` and `wide21`, have about 157,000 and 334,000 parameters.
-- **Learning:** TD(λ) on self-play. Each estimate is pulled toward the estimates that follow it and the final result.
+- **Learning:** $TD(\lambda)$ on self-play. Each estimate is pulled toward the estimates that follow it and the final result.
 - **Picking a move:** it scores the position after every legal move, then looks one reply ahead on the most promising ones. It never sees the deck or your face-down cards.
 
 ## Run it
