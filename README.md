@@ -2,7 +2,7 @@
 
 An agent that learned two-player Splendor by playing against itself. You can play against it, ask for hints, see which of your moves were mistakes, or give it a screenshot of a board and get the best moves.
 
-**[Try it in your browser](https://pndablob.github.io//)**
+**[Try it in your browser](https://pndablob.github.io/games/splendor)**
 
 ![A game in progress](screenshot.png)
 
