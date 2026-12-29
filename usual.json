@@ -1,6 +1,6 @@
 {
  "15": {
-  "weights": "wide15",
+  "weights": "wide2p_15",
   "games": 5000,
   "turns": 27.5432,
   "mean": {
@@ -51,7 +51,7 @@
   }
  },
  "21": {
-  "weights": "wide21",
+  "weights": "wide2p_21",
   "games": 5000,
   "turns": 31.3348,
   "mean": {

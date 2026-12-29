@@ -2,7 +2,7 @@
 
     python evaluate.py agent heuristic --games 2000
     python evaluate.py search agent --games 200
-    python evaluate.py mine21 weights21 --points 21 --games 4000
+    python evaluate.py splendor2p_15 splendor2p_21 --points 15 --games 4000
 """
 import argparse
 
@@ -10,7 +10,7 @@ import numpy as np
 
 from agent import *
 
-WEIGHTS = {15: "weights15", 21: "weights21"}         # used unless you name others
+WEIGHTS = {15: "splendor2p_15", 21: "splendor2p_21"}
 
 
 def make_bot(name, weights=WEIGHTS[15]):

@@ -588,7 +588,7 @@ $("k1").value="search"; seatUI();
 let goal=15, W=[];
 try{ if(localStorage.getItem("splendor-goal")==="21") goal=21; }catch{}
 document.querySelector(`[name=mode][value="${goal}"]`).checked=true;
-const defaultFor=x=>{ const l=W.filter(w=>w.goal===x).map(w=>w.name), d=[`wide${x}.npz`,`weights${x}.npz`].find(n=>l.includes(n)); return d&&!site?d:l[0]||""; };
+const defaultFor=x=>{ const l=W.filter(w=>w.goal===x).map(w=>w.name), d=[`wide2p_${x}.npz`,`splendor2p_${x}.npz`].find(n=>l.includes(n)); return d&&!site?d:l[0]||""; };
 document.querySelector(".mode").onchange=e=>{
   goal=+e.target.value; try{ localStorage.setItem("splendor-goal",goal); }catch{}
   fillWeights(); pos.goal=goal; changed(false);

@@ -10,7 +10,7 @@ It plays to 15 or 21 points, with a separate network for each.
 
 ## How it works
 
-- **Network:** a small value network that estimates the chance of winning from a position. Every card goes through the same layer and the results are added up for the board and each player's reserved cards, so card order doesn't matter. The best ones, `wide15` and `wide21`, have about 157,000 and 334,000 parameters.
+- **Network:** a small value network that estimates the chance of winning from a position. Every card goes through the same layer and the results are added up for the board and each player's reserved cards, so card order doesn't matter. The best ones, `wide2p_15` and `wide2p_21`, have about 157,000 and 334,000 parameters.
 - **Learning:** $TD(\lambda)$ on self-play. Each estimate is pulled toward the estimates that follow it and the final result.
 - **Picking a move:** it scores the position after every legal move, then looks one reply ahead on the most promising ones. It never sees the deck or your face-down cards.
 
@@ -36,7 +36,7 @@ python train_gpu.py --points 21 --size 3 --total-games 1000000 --out new21
 ## Test it
 
 ```py
-python evaluate.py new21 wide21 --points 21 --games 4000
+python evaluate.py new21 wide2p_21 --points 21 --games 4000
 ```
 
 This plays your agent against the included one. Above 50% means yours is better.

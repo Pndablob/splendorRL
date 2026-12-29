@@ -170,7 +170,7 @@ def simulate(bots, goal, games):
 
 
 def main():
-    names = sys.argv[1:] or ["weights15", "weights21"]
+    names = sys.argv[1:] or ["splendor2p_15", "splendor2p_21"]
     out = {}
     for name in names:
         net = ValueNet.load(name)

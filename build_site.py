@@ -1,7 +1,7 @@
 """Build the static website in docs/, ready for GitHub Pages.
 
     python build_site.py                      # with the four included networks
-    python build_site.py wide15 wide21        # with other networks
+    python build_site.py wide2p_15 wide2p_21        # with other networks
     python build_site.py --home /games/       # adds an "All games" link to that address
     python -m http.server -d docs             # try it at http://localhost:8000
 
@@ -30,7 +30,7 @@ def main():
     ap.add_argument("weights", nargs="*", help="networks to include")
     ap.add_argument("--home", help="address of the page that lists your games")
     args = ap.parse_args()
-    names = args.weights or ["wide15", "wide21", "weights15", "weights21"]
+    names = args.weights or ["wide2p_15", "wide2p_21", "splendor2p_15", "splendor2p_21"]
     folder = os.path.join(DOCS, "weights")
     os.makedirs(folder, exist_ok=True)
     nets = [(os.path.basename(weights_path(n)), ValueNet.load(n)) for n in names]

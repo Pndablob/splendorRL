@@ -4,7 +4,7 @@
     python train_gpu.py --minutes 60 --resume mine15 --lr 3e-4 --out mine15b
     python train_gpu.py --total-games 500000 --points 21 --out big21
     python train_gpu.py --resume big21 --points 21 --total-games 200000 --lr 3e-4 \\
-        --opponents weights21 past --benchmark weights21 --out better21
+        --opponents splendor2p_21 past --benchmark splendor2p_21 --out better21
 
 Thousands of games run in lockstep. CPU threads generate the legal moves; the
 GPU builds the features, scores every position and does the learning.
