@@ -62,7 +62,8 @@ main{padding:14px 20px;max-width:1360px;margin:auto}
 .pan ul{margin:0 0 14px;padding-left:20px;display:grid;gap:5px;max-width:80ch}
 .pan h3{font-size:14px;margin:0 0 5px}
 .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-bottom:14px}
-.charts figure{margin:0;background:var(--card);border-radius:8px;padding:9px 11px}.charts figcaption{font-size:14px;font-weight:600}
+.charts figure{margin:0;background:var(--card);border-radius:8px;padding:9px 11px}.charts figcaption{font-size:14px;font-weight:600;display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;margin-bottom:4px}
+.charts figcaption span{display:flex;align-items:center;gap:5px;font-size:13px}.charts figcaption i{width:14px;height:3px;border-radius:2px}
 .charts svg{width:100%;height:auto;display:block}.charts text{font-size:11px;fill:var(--soft)}.charts text.who1{fill:var(--ink);font-weight:600}
 .groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(430px,1fr));gap:18px 28px;align-items:start}
 .groups td:not(:first-child),.groups th:not(:first-child){text-align:right;width:84px}.groups td:nth-child(2){font-weight:600}.groups td:nth-child(4){color:var(--soft)}
@@ -523,7 +524,7 @@ async function loadStats(){
   stBusy=false; stKey=key; if(epoch+":"+g.ply+":"+hintWeights()!==key) loadStats();
 }
 function lines(title, series, names, fmt, top, step=1){
-  const L=34,R=242,T=12,B=122,W=330, n=Math.max(1,(Math.max(...series.map(s=>s.length))-1)*step), hi=top||Math.max(4,...series.flat());
+  const L=34,R=232,T=12,B=122,W=330, n=Math.max(1,(Math.max(...series.map(s=>s.length))-1)*step), hi=top||Math.max(4,...series.flat());
   const x=i=>L+(R-L)*i*step/n, y=v=>B-(B-T)*v/hi, ink=["#0f6b57","#b3591a"];
   let h=[0,.5,1].map(q=>`<line x1="${L}" x2="${R}" y1="${y(hi*q)}" y2="${y(hi*q)}" stroke="#d5dedb"/><text x="${L-5}" y="${y(hi*q)+4}" text-anchor="end">${fmt(hi*q)}</text>`).join("");
   h+=`<text x="${L}" y="${B+15}" text-anchor="middle">0</text><text x="${R}" y="${B+15}" text-anchor="middle">${Math.ceil(n)}</text><text x="${(L+R)/2}" y="${B+15}" text-anchor="middle">turn</text>`;
@@ -532,8 +533,8 @@ function lines(title, series, names, fmt, top, step=1){
   series.forEach((s,k)=>{ if(!s.length) return;
     h+=`<polyline fill="none" stroke="${ink[k]}" stroke-width="2.2" stroke-linejoin="round" points="${s.map((v,i)=>x(i)+","+y(v)).join(" ")}"/>`;
     h+=s.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="5" fill="transparent"><title>${step<1?"After "+(i*step)+" turns":"Turn "+i}, ${esc(names[k])}: ${fmt(v)}</title></circle>`).join("");
-    h+=`<circle cx="${x(s.length-1)}" cy="${y(s.at(-1))}" r="3.2" fill="${ink[k]}"/><text class="who1" x="${x(s.length-1)+7}" y="${ends[k]+4}">${esc(names[k])} ${fmt(s.at(-1))}</text>`; });
-  return `<figure><figcaption>${title}</figcaption><svg viewBox="0 0 ${W} 142" role="img" aria-label="${title} by turn">${h}</svg></figure>`;
+    h+=`<circle cx="${x(s.length-1)}" cy="${y(s.at(-1))}" r="3.2" fill="${ink[k]}"/><text class="who1" style="fill:${ink[k]}" x="${R+8}" y="${ends[k]+4}">${esc(names[k])} ${fmt(s.at(-1))}</text>`; });
+  return `<figure><figcaption>${title}${names.map((n,k)=>`<span style="color:${ink[k]}"><i style="background:${ink[k]}"></i>${esc(n)}</span>`).join("")}</figcaption><svg viewBox="0 0 ${W} 142" role="img" aria-label="${title} by turn">${h}</svg></figure>`;
 }
 function drawStats(){
   if(!st||!showStats) return;
@@ -543,7 +544,7 @@ function drawStats(){
   const tips=st.tips;
   if(tips.length) h+=`<h3>Where you differ most from the agent's usual play</h3><ul>${tips.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`;
   else if(st.human&&st.over) h+=`<p>Nothing stands out: your numbers are close to the agent's usual play.</p>`;
-  h+=`<div class="charts">${lines("Points",st.points,short,v=>+v.toFixed(1),Math.max(g.goal,...st.points.flat()))}${lines("Cards owned",st.cards,short,v=>+v.toFixed(1),0)}${st.chance.length?lines(st.human?"Your win chance":"First player's win chance",[st.chance],[short[0]],v=>Math.round(v*100)+"%",1,.5):""}</div>`;
+  h+=`<div class="charts">${lines("Points",st.points,short,v=>+v.toFixed(1),Math.max(g.goal,...st.points.flat()))}${lines("Cards owned",st.cards,short,v=>+v.toFixed(1),0)}${st.chance.length?lines("Win chance",[st.chance,st.chance.map(v=>1-Math.round(v*100)/100)],short,v=>Math.round(v*100)+"%",1,.5):""}</div>`;
   if(now[0]||now[1]) h+=`<div class="groups">${st.rows.map(([name,rows])=>`<table><thead><tr><th>${name}</th><th>${short[0]}</th><th>${short[1]}</th><th>Agent avg.</th></tr></thead><tbody>${rows.map(([k,label,d])=>`<tr><td>${label}</td><td>${val(k,now[0]&&now[0][k],d)}</td><td>${val(k,now[1]&&now[1][k],d)}</td><td>${st.usual?(v=>st.percent.includes(k)?Math.round(v*100)+"%":v.toFixed(Math.max(d,1)))(st.usual.mean[k]):"–"}</td></tr>`).join("")}</tbody></table>`).join("")}</div>`;
   if(st.usual) h+=`<p class="fine">"Agent avg." is its average over ${st.usual.games.toLocaleString()} complete games to ${g.goal} against itself${!st.over?", so compare totals once this game is over":""}.</p>`;
   $("stats").innerHTML=h;
