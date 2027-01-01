@@ -203,7 +203,7 @@ class ValueNet:
 
 # -------------------------------------------------------------------- bots
 @njit(cache=True)
-def expand(states):
+def expand(states, any_gold=False):
     """All legal moves of all states: (moves, afterstates, viewers, offsets, fixed).
     fixed[i] is the exact result if afterstate i ends the game, else -1."""
     buf = np.empty((MAX_MOVES, MOVE_LEN), np.int16)
@@ -215,7 +215,7 @@ def expand(states):
     off = np.zeros(len(states) + 1, np.int64)
     n = 0
     for g in range(len(states)):
-        k = legal_moves(states[g], buf)
+        k = legal_moves(states[g], buf, any_gold)
         if n + k > cap:
             cap = 2 * cap + k
             moves = np.concatenate((moves[:n], np.empty((cap - n, MOVE_LEN), np.int16)))
@@ -297,8 +297,8 @@ class ValueBot:
     def __init__(self, net):
         self.net = net
 
-    def score(self, states):
-        moves, after, viewers, off, fixed = expand(states)
+    def score(self, states, any_gold=False):
+        moves, after, viewers, off, fixed = expand(states, any_gold)
         val = self.net.value(after, viewers)
         return moves, after, viewers, off, np.where(fixed >= 0, fixed, val)
 
@@ -307,15 +307,29 @@ class ValueBot:
         return moves[_argmax(val, off)]
 
 
+def one_per_card(moves, order, limit=1):
+    """Drop further ways of paying for the same card from a ranked list of move indices."""
+    seen, out = {}, []
+    for i in order:
+        if moves[i][0] in (BUY, BUY_RESERVED):
+            key = (int(moves[i][0]), int(moves[i][M_SLOT]), int(moves[i][M_NOBLE]) if limit > 1 else 0)
+            seen[key] = seen.get(key, 0) + 1
+            if seen[key] > limit:
+                continue
+        out.append(int(i))
+    return out
+
+
 class SearchBot(ValueBot):
     """ValueBot plus one reply of look-ahead: for its `top` best moves it samples
     `samples` possible card draws and assumes the opponent answers with their
     best move. Hidden cards are reshuffled first, so it does not cheat."""
     name = "agent+search"
 
-    def __init__(self, net, top=6, samples=12):
+    def __init__(self, net, top=6, samples=12, any_gold=False):
+        """any_gold: also rate paying with more gold than needed (used for advice)."""
         super().__init__(net)
-        self.top, self.samples = top, samples
+        self.top, self.samples, self.any_gold = top, samples, any_gold
 
     def act(self, states, decks):
         return np.stack([self._one(s, d)[0] for s, d in zip(states, decks)])
@@ -358,8 +372,11 @@ class SearchBot(ValueBot):
         return 1 - float(np.mean([reply[a:b].max() for a, b in zip(off[:-1], off[1:])]))
 
     def _rank(self, s, sample, include=None):
-        moves, after, _, _, val = self.score(s[None])
-        idx = np.argsort(-val)[:self.top]
+        moves, after, _, _, val = self.score(s[None], self.any_gold)
+        idx = np.argsort(-val, kind="stable")
+        if self.any_gold:                        # at most two ways of paying per card
+            idx = np.array(one_per_card(moves, idx, 2))
+        idx = idx[:self.top]
         if include is not None and include not in idx:
             idx = np.append(idx, include)
         if include is None and (val[idx[0]] == 1.0 or len(moves) == 1):

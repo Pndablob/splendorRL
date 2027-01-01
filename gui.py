@@ -187,7 +187,7 @@ class Game:
         self.chances = {}
 
     def moves(self):
-        return expand(self.s[None])[0]
+        return expand(self.s[None], True)[0]     # you may pay with extra gold
 
     def play(self, m):
         s, p = self.s, int(self.s[TURN])
@@ -211,7 +211,8 @@ class Game:
         position so far, judged from what that player can see."""
         me = self.human if self.human is not None else 0
         # the few most promising moves are enough here, and keep this quick
-        bot = SearchBot(load_net(weights, int(self.s[GOAL])), top=4, samples=40)
+        bot = SearchBot(load_net(weights, int(self.s[GOAL])), top=6, samples=40,
+                        any_gold=True)
         known = self.chances.setdefault(version(weights), [])
         states = [(s, d) for s, _, d in self.hist] + [(self.s, self.decks)]
         for s, decks in states[len(known):]:
@@ -257,16 +258,17 @@ class Game:
             self.play(bot.act(self.s[None], self.decks[None])[0])
 
     def advisor(self, weights):
-        return SearchBot(load_net(weights, int(self.s[GOAL])), top=12, samples=40)
+        return SearchBot(load_net(weights, int(self.s[GOAL])), top=12, samples=40, any_gold=True)
 
     def hint(self, weights):
         if self.s[TURN] != self.human or is_over(self.s):
             raise Problem("Hints work on your turn.")
         order, chance = self.advisor(weights).compare(self.s, self.decks)
-        order = order[:3]
+        rate, moves = dict(zip(order, chance)), self.moves()
+        order = one_per_card(moves, order)[:3]
         return {"ply": int(self.s[PLY]),
-                "moves": [{"index": int(i), "text": t, "chance": float(p)} for i, p, t in
-                          zip(order, chance, describe(self.s, self.moves()[order]))]}
+                "moves": [{"index": i, "text": t, "chance": float(rate[i])} for i, t in
+                          zip(order, describe(self.s, moves[order]))]}
 
     def review(self, weights):
         """Compare each of your moves with the best one the agent sees. Uses only what
@@ -278,7 +280,7 @@ class Game:
             if (k, weights) not in self.ratings:
                 bot = bot or self.advisor(name)
                 order, chance = bot.compare(s, decks, played)
-                moves = expand(s[None])[0]
+                moves = expand(s[None], True)[0]
                 texts = describe(s, moves)
                 self.ratings[k, weights] = {
                     "turn": (int(s[PLY]) - self.first_ply) // 2 + 1, "text": texts[played],
@@ -434,11 +436,13 @@ def build_state(pos):
 def solve(pos, weights, count=6):
     """Your best moves, or just your chances while the opponent is to move."""
     s, pool, pool_n, notes = build_state(pos)
-    bot = SearchBot(load_net(weights, int(s[GOAL])), top=12, samples=40)
+    bot = SearchBot(load_net(weights, int(s[GOAL])), top=12, samples=40, any_gold=True)
     if pos.get("turn") == "opponent":
         me = 1 - int(s[TURN])
         return {"moves": [], "chance": bot.outlook(s, pool, pool_n, me), "notes": notes}
     moves, chance = bot.analyze(s, pool, pool_n)
+    keep = one_per_card(moves, range(len(moves)))
+    moves, chance = moves[keep], chance[keep]
     out = [{"text": text, "chance": float(p), "move": m.tolist(),
             "slot": int(m[M_SLOT]) if m[0] in (BUY, RESERVE) else None}
            for m, p, text in zip(moves, chance, describe(s, moves[:count]))]

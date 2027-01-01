@@ -188,8 +188,33 @@ def _emit_with_discards(s, b, out, n, first, kind, gain, slot):
 
 
 @njit(cache=True)
-def legal_moves(s, out):
-    """Write all legal moves into `out`, return how many there are."""
+def _emit_gold_swaps(s, b, out, n, kind, d, slot, color):
+    """The same purchase with one or more colored tokens replaced by spare gold."""
+    spare = s[b + GOLD] + d[GOLD]
+    e = np.zeros(6, np.int16)
+    for v in range(-d[0] + 1):
+        for w in range(-d[1] + 1):
+            for x in range(-d[2] + 1):
+                for y in range(-d[3] + 1):
+                    for z in range(-d[4] + 1):
+                        k = v + w + x + y + z
+                        if 0 < k <= spare:
+                            e[:] = d
+                            e[0] += v
+                            e[1] += w
+                            e[2] += x
+                            e[3] += y
+                            e[4] += z
+                            e[GOLD] -= k
+                            n = _emit(s, b, out, n, kind, e, slot, color)
+    return n
+
+
+@njit(cache=True)
+def legal_moves(s, out, any_gold=False):
+    """Write all legal moves into `out`, return how many there are. Cards are paid for
+    with colored tokens first and gold for the rest; with any_gold, also in every way
+    that spends extra gold to keep colored tokens. Bots and training leave that off."""
     b = PLAYER + s[TURN] * P_LEN
     n = 0
     d = np.zeros(6, np.int16)
@@ -209,6 +234,8 @@ def legal_moves(s, out):
             d[GOLD] = -gold
             kind, slot = (BUY, i) if i < 12 else (BUY_RESERVED, i - 12)
             n = _emit(s, b, out, n, kind, d, slot, COLOR[card])
+            if any_gold and gold < s[b + GOLD]:
+                n = _emit_gold_swaps(s, b, out, n, kind, d, slot, COLOR[card])
 
     # take different colors (three, or as many as are left)
     avail = 0

@@ -126,7 +126,7 @@ def ask(s, decks, moves, advisor):
             continue
         if len(hits) == 1:
             return hits[0]
-        print("Which one? (tokens to return, or noble to receive)")
+        print("Which one? (how to pay, tokens to return, or noble to receive)")
         for i, m in enumerate(hits):
             print(f"  {i + 1:2}  {describe(s, m)}")
         pick = input("Number> ").strip()
@@ -154,7 +154,7 @@ def main():
     while not is_over(s):
         if s[TURN] == you:
             show(s, you)
-            m = ask(s, decks, expand(s[None])[0], advisor)
+            m = ask(s, decks, expand(s[None], True)[0], advisor)
             print("You", describe(s, m))
         else:
             m = bot.act(s[None], decks[None])[0]
